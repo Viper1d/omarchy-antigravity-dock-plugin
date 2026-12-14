@@ -4,18 +4,34 @@ set -euo pipefail
 HYPR_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/hypr"
 DEST_LUA="$HYPR_DIR/antigravity-dock.lua"
 HYPRLAND_LUA="$HYPR_DIR/hyprland.lua"
+OWNER_MARKER="-- antigravity-dock:managed (viper1d.antigravity-dock)"
+REQUIRE_LINE='require("hypr.antigravity-dock") -- antigravity-dock:managed'
 
-if [[ -f "$HYPRLAND_LUA" ]] && grep -Fq 'require("hypr.antigravity-dock")' "$HYPRLAND_LUA"; then
+tmp=""
+trap 'rm -f "${tmp:-}"' EXIT
+
+if [[ -f "$HYPRLAND_LUA" && ! -L "$HYPRLAND_LUA" ]] && grep -Fxq "$REQUIRE_LINE" "$HYPRLAND_LUA"; then
   cp "$HYPRLAND_LUA" "${HYPRLAND_LUA}.bak.$(date +%s)"
-  tmp="$(mktemp)"
-  grep -Fv 'require("hypr.antigravity-dock")' "$HYPRLAND_LUA" > "$tmp"
+  tmp="$(mktemp "${HYPR_DIR}/.hyprland.lua.XXXXXX")"
+  chmod --reference="$HYPRLAND_LUA" "$tmp"
+  grep -Fvx "$REQUIRE_LINE" "$HYPRLAND_LUA" > "$tmp" || true
   mv "$tmp" "$HYPRLAND_LUA"
+  tmp=""
 fi
 
-rm -f "$DEST_LUA"
+if [[ -L "$DEST_LUA" ]]; then
+  echo "Skipping symlink $DEST_LUA (not managed by Antigravity Dock)." >&2
+elif [[ -f "$DEST_LUA" ]]; then
+  first_line="$(head -n 1 "$DEST_LUA" 2>/dev/null || true)"
+  if [[ "$first_line" == "$OWNER_MARKER" ]]; then
+    rm -f "$DEST_LUA"
+  else
+    echo "Preserving user-owned $DEST_LUA (missing managed marker '$OWNER_MARKER')." >&2
+  fi
+fi
 
 if command -v hyprctl >/dev/null 2>&1; then
   hyprctl reload >/dev/null || true
 fi
 
-echo "Removed Antigravity Dock Hyprland rules."
+echo "Removed Antigravity Dock managed Hyprland rules."

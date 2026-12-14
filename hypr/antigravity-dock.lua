@@ -1,5 +1,6 @@
+-- antigravity-dock:managed (viper1d.antigravity-dock)
 -- Antigravity Dock — Hyprland window rules, button blur, and Escape-to-hide.
--- Installed by viper1d.antigravity-dock (safe to customize or remove).
+-- Managed by viper1d.antigravity-dock. Remove the first line to take manual ownership.
 
 o.window("^TUI\\.antigravity-dock$", {
   float = true,

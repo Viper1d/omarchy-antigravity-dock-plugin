@@ -93,6 +93,11 @@ omarchy plugin remove viper1d.antigravity-dock
 
 ## Changelog
 
+### v1.2.1 — Security & Configuration Ownership Hardening
+
+- Hardened lock handling in `bin/toggle-agy`: locks on a private `0700` owner-only directory descriptor opened read-only under `$XDG_RUNTIME_DIR` (or `$XDG_STATE_HOME/omarchy` fallback) instead of truncating a shared `/tmp` path.
+- Hardened `bin/install-hypr-rules` and `bin/uninstall-hypr-rules` with explicit ownership markers (`-- antigravity-dock:managed (viper1d.antigravity-dock)` and exact managed `require` line matching), symlink guards, and backups so user-owned Hyprland configuration is never silently overwritten or deleted.
+
 ### v1.2.0 — Button-Anchored Window Opening
 
 - The floating prompt window now opens anchored to wherever you placed the desktop button (expanding leftward from the right half, rightward from the left half, upward from the bottom half, and downward from the top half, clamped cleanly inside screen bounds).

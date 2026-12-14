@@ -4,10 +4,23 @@ set -euo pipefail
 APP_ID="TUI.antigravity-dock"
 SPECIAL_WS="special:antigravity-dock"
 ACTION="${1:-toggle}"
-LOCK_FILE="${XDG_RUNTIME_DIR:-/tmp}/viper1d-antigravity-dock.lock"
 POS_FILE="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/antigravity-dock-position.json"
 
-exec 9>"$LOCK_FILE"
+# Lock on an owner-only (0700) directory FD opened read-only — never fall back
+# to shared /tmp and never truncate a lock file path.
+if [[ -n "${XDG_RUNTIME_DIR:-}" && -d "$XDG_RUNTIME_DIR" && -O "$XDG_RUNTIME_DIR" && ! -L "$XDG_RUNTIME_DIR" ]]; then
+  LOCK_DIR="$XDG_RUNTIME_DIR/viper1d-antigravity-dock.lock.d"
+else
+  STATE_BASE="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy"
+  mkdir -p -m 0700 "$STATE_BASE"
+  LOCK_DIR="$STATE_BASE/viper1d-antigravity-dock.lock.d"
+fi
+
+[[ ! -L "$LOCK_DIR" ]] || { echo "Refusing to use symlink lock path: $LOCK_DIR" >&2; exit 1; }
+mkdir -p -m 0700 "$LOCK_DIR"
+[[ -d "$LOCK_DIR" && -O "$LOCK_DIR" && ! -L "$LOCK_DIR" ]] || { echo "Unsafe lock directory: $LOCK_DIR" >&2; exit 1; }
+
+exec 9<"$LOCK_DIR"
 flock -n 9 || exit 0
 
 find_window() {
