@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+HYPR_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/hypr"
+DEST_LUA="$HYPR_DIR/antigravity-dock.lua"
+HYPRLAND_LUA="$HYPR_DIR/hyprland.lua"
+
+if [[ -f "$HYPRLAND_LUA" ]] && grep -Fq 'require("hypr.antigravity-dock")' "$HYPRLAND_LUA"; then
+  cp "$HYPRLAND_LUA" "${HYPRLAND_LUA}.bak.$(date +%s)"
+  tmp="$(mktemp)"
+  grep -Fv 'require("hypr.antigravity-dock")' "$HYPRLAND_LUA" > "$tmp"
+  mv "$tmp" "$HYPRLAND_LUA"
+fi
+
+rm -f "$DEST_LUA"
+
+if command -v hyprctl >/dev/null 2>&1; then
+  hyprctl reload >/dev/null || true
+fi
+
+echo "Removed Antigravity Dock Hyprland rules."

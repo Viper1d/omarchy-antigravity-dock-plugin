@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+APP_ID="TUI.antigravity-dock"
+SPECIAL_WS="special:antigravity-dock"
+ACTION="${1:-toggle}"
+LOCK_FILE="${XDG_RUNTIME_DIR:-/tmp}/viper1d-antigravity-dock.lock"
+
+exec 9>"$LOCK_FILE"
+flock -n 9 || exit 0
+
+find_window() {
+  hyprctl clients -j | jq -r --arg cls "$APP_ID" '
+    map(select(.class == $cls)) | first // empty |
+    "\(.address)|\(.workspace.id // "")|\(.workspace.name // "")"
+  '
+}
+
+launch_new() {
+  cd "$HOME"
+  nohup omarchy-launch-tui --app-id="$APP_ID" --title="Antigravity" agy 9>&- >/dev/null 2>&1 &
+  sleep 0.45
+}
+
+case "$ACTION" in
+  toggle)
+    win="$(find_window || true)"
+    if [[ -z "$win" ]]; then
+      launch_new
+      exit 0
+    fi
+
+    IFS='|' read -r addr win_ws_id win_ws_name <<< "$win"
+    active_info="$(hyprctl activeworkspace -j | jq -r '"\(.id // "")|\(.name // "")"')"
+    IFS='|' read -r active_ws_id active_ws_name <<< "$active_info"
+
+    if [[ ( -n "$win_ws_id" && "$win_ws_id" == "$active_ws_id" ) || ( -n "$win_ws_name" && "$win_ws_name" == "$active_ws_name" ) ]]; then
+      hyprctl dispatch "hl.dsp.window.move({ workspace = \"${SPECIAL_WS}\", follow = false, window = \"address:${addr}\" })" >/dev/null
+    else
+      hyprctl dispatch "hl.dsp.window.move({ workspace = \"${active_ws_id}\", follow = false, window = \"address:${addr}\" })" >/dev/null
+      hyprctl dispatch "hl.dsp.focus({ window = \"address:${addr}\" })" >/dev/null
+    fi
+    ;;
+
+  new)
+    while IFS='|' read -r addr _ _; do
+      [[ -n "$addr" ]] && hyprctl dispatch "hl.dsp.window.close({ window = \"address:${addr}\" })" >/dev/null || true
+    done < <(hyprctl clients -j | jq -r --arg cls "$APP_ID" '.[] | select(.class == $cls) | "\(.address)|\(.workspace.id // "")|\(.workspace.name // "")"')
+    sleep 0.15
+    launch_new
+    ;;
+
+  close)
+    while IFS='|' read -r addr _ _; do
+      [[ -n "$addr" ]] && hyprctl dispatch "hl.dsp.window.close({ window = \"address:${addr}\" })" >/dev/null || true
+    done < <(hyprctl clients -j | jq -r --arg cls "$APP_ID" '.[] | select(.class == $cls) | "\(.address)|\(.workspace.id // "")|\(.workspace.name // "")"')
+    ;;
+esac

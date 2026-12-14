@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+PLUGIN_DIR="$(dirname -- "$SCRIPT_DIR")"
+SRC_LUA="$PLUGIN_DIR/hypr/antigravity-dock.lua"
+HYPR_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/hypr"
+DEST_LUA="$HYPR_DIR/antigravity-dock.lua"
+HYPRLAND_LUA="$HYPR_DIR/hyprland.lua"
+REQUIRE_LINE='require("hypr.antigravity-dock") -- antigravity-dock:managed'
+
+[[ -f "$SRC_LUA" ]] || { echo "Missing $SRC_LUA" >&2; exit 1; }
+[[ -f "$HYPRLAND_LUA" ]] || { echo "Missing $HYPRLAND_LUA" >&2; exit 1; }
+
+install -m 0644 "$SRC_LUA" "$DEST_LUA"
+
+if ! grep -Fq 'require("hypr.antigravity-dock")' "$HYPRLAND_LUA"; then
+  cp "$HYPRLAND_LUA" "${HYPRLAND_LUA}.bak.$(date +%s)"
+  printf '\n%s\n' "$REQUIRE_LINE" >> "$HYPRLAND_LUA"
+fi
+
+if command -v hyprctl >/dev/null 2>&1; then
+  hyprctl reload >/dev/null
+  errors="$(hyprctl configerrors || true)"
+  if [[ -n "$errors" ]]; then
+    echo "Hyprland reported config errors:" >&2
+    echo "$errors" >&2
+    exit 1
+  fi
+fi
+
+echo "Installed Hyprland rules to $DEST_LUA and loaded them in $HYPRLAND_LUA."

@@ -1,0 +1,106 @@
+# Antigravity Dock — Omarchy Shell Plugin
+
+Theme-aware desktop quick-launch button for [Omarchy](https://omarchy.org/) that opens a persistent, borderless floating [Antigravity CLI](https://antigravity.google/) (`agy`) prompt window and docks seamlessly into its top-right corner.
+
+[![Release](https://img.shields.io/github/v/release/Viper1d/omarchy-antigravity-dock-plugin)](https://github.com/Viper1d/omarchy-antigravity-dock-plugin/releases/latest)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
+## Features
+
+- **Desktop Button That Docks Into the Window:**
+  - When closed, a glassy Omarchy-styled Antigravity button sits cleanly in the top-right corner of the desktop below the status bar (with a subtle accent indicator dot whenever a session is running in the background).
+  - When opened, the button smoothly glides into the top-right corner *inside* the prompt window, drops its outer frame, and automatically tracks the window as you move or resize it.
+- **Persistent CLI Session:** Clicking the button a second time — or pressing `Esc` while the window is focused — hides the window silently to a background special workspace (`special:antigravity-dock`) without terminating your active `agy` conversation. Clicking again restores the exact same session, position, and size.
+- **Zero Titlebar Clutter:** Disables `hyprbars` only on the Antigravity Dock window so the prompt aligns flush with the corner button. Resize from any border or corner with left-click drag, and move with `Super` + left-click drag.
+- **Scoped `Esc` to Hide:** Uses Hyprland's Lua event API to bind `Escape` *only* while `TUI.antigravity-dock` has focus, immediately disabling the bind everywhere else so `Escape` works normally in editors, browsers, and other terminals.
+- **Omarchy Native:** Built as a `service` plugin running inside `omarchy-shell` using `Commons.Color`, `Style` tokens, `BorderSurface`, `Style.duration()` motion, `PlainText` UI safety, dark/light SVG icon switching, fullscreen auto-hide, RTL mirroring, and live translations (`en`, `sv`).
+
+## Requirements
+
+- [Omarchy](https://omarchy.org/) with Hyprland Lua configuration (`~/.config/hypr/hyprland.lua`)
+- [Antigravity CLI](https://antigravity.google/) (`agy`) on `PATH`
+- `jq` and `flock` (preinstalled on Omarchy)
+
+## Installation
+
+### 1. Install and enable the Omarchy shell plugin
+
+```sh
+omarchy plugin add https://github.com/Viper1d/omarchy-antigravity-dock-plugin --enable
+```
+
+### 2. Install the companion Hyprland rules
+
+The Hyprland rules configure the floating window size/position, hide `hyprbars` on the prompt window, enable glassy blur behind the desktop button, enlarge border resize grab handles, and enable window-scoped `Esc` to hide:
+
+```sh
+~/.config/omarchy/plugins/viper1d.antigravity-dock/bin/install-hypr-rules
+```
+
+This copies [hypr/antigravity-dock.lua](hypr/antigravity-dock.lua) to `~/.config/hypr/antigravity-dock.lua`, backs up `~/.config/hypr/hyprland.lua`, appends a single `require("hypr.antigravity-dock")` line, and validates with `hyprctl reload` + `hyprctl configerrors`.
+
+> Prefer manual setup? Copy [hypr/antigravity-dock.lua](hypr/antigravity-dock.lua) into `~/.config/hypr/` and add `require("hypr.antigravity-dock")` to `~/.config/hypr/hyprland.lua`.
+
+## Usage & Controls
+
+| Action | Result |
+| --- | --- |
+| **Left-click icon** | Open Antigravity CLI, or hide/restore your active session |
+| **Right-click icon** | Open context menu (*Open/Hide prompt*, *New session*, *Close session*) |
+| **`Esc` (while prompt is focused)** | Hide prompt window while keeping the session alive |
+| **Left-click + drag any border/corner** | Resize the floating prompt window |
+| **`Super` + left-click + drag** | Move the floating prompt window anywhere on screen |
+
+## IPC Commands & Keybinding
+
+You can toggle or control the prompt window from scripts or a Hyprland keybinding:
+
+```sh
+omarchy-shell viper1d.antigravity-dock toggle
+omarchy-shell viper1d.antigravity-dock newSession
+omarchy-shell viper1d.antigravity-dock close
+```
+
+Example keybinding in `~/.config/hypr/bindings.lua`:
+
+```lua
+o.bind("SUPER + SHIFT + A", "Antigravity Dock", "omarchy-shell viper1d.antigravity-dock toggle")
+```
+
+## Updating
+
+Update the git-managed plugin with the Omarchy CLI:
+
+```sh
+omarchy plugin update viper1d.antigravity-dock
+```
+
+If a release updates the companion Hyprland rules, re-run the rules installer to refresh `~/.config/hypr/antigravity-dock.lua`:
+
+```sh
+~/.config/omarchy/plugins/viper1d.antigravity-dock/bin/install-hypr-rules
+```
+
+## Uninstall
+
+Remove the Hyprland rules first, then remove the plugin:
+
+```sh
+~/.config/omarchy/plugins/viper1d.antigravity-dock/bin/uninstall-hypr-rules
+omarchy plugin remove viper1d.antigravity-dock
+```
+
+## Changelog
+
+### v1.0.0 — Initial Release
+
+- Theme-aware desktop quick-launch button (`viper1d.antigravity-dock`) that docks seamlessly into the top-right corner of the open floating `agy` prompt window.
+- Persistent background sessions via `special:antigravity-dock` (`follow = false`) with rapid-click launch locking.
+- Window-scoped `Escape` binding via Hyprland Lua events to hide the prompt without affecting any other application.
+- Right-click session menu (*Open/Hide*, *New session*, *Close session*) and `omarchy-shell` IPC target.
+- Companion `bin/install-hypr-rules` and `bin/uninstall-hypr-rules` scripts for clean, reversible Hyprland configuration.
+- English (`en`) and Swedish (`sv`) live translations.
+
+## License
+
+[MIT](LICENSE)

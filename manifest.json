@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "viper1d.antigravity-dock",
+  "name": "Antigravity Dock",
+  "version": "1.0.0",
+  "author": "Viper1d",
+  "license": "MIT",
+  "description": "Theme-aware desktop quick-launch button that docks into the top-right corner of a persistent floating Antigravity CLI prompt window.",
+  "kinds": [
+    "service"
+  ],
+  "entryPoints": {
+    "service": "Service.qml"
+  }
+}
