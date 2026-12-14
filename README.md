@@ -46,7 +46,8 @@ This copies [hypr/antigravity-dock.lua](hypr/antigravity-dock.lua) to `~/.config
 | Action | Result |
 | --- | --- |
 | **Left-click icon** | Open Antigravity CLI, or hide/restore your active session |
-| **Right-click icon** | Open context menu (*Open/Hide prompt*, *New session*, *Close session*) |
+| **Left-click + drag icon** | Move the desktop button anywhere on the screen (position is remembered per monitor) |
+| **Right-click icon** | Open context menu (*Open/Hide prompt*, *New session*, *Close session*, *Reset button position*) |
 | **`Esc` (while prompt is focused)** | Hide prompt window while keeping the session alive |
 | **Left-click + drag any border/corner** | Resize the floating prompt window |
 | **`Super` + left-click + drag** | Move the floating prompt window anywhere on screen |
@@ -91,6 +92,12 @@ omarchy plugin remove viper1d.antigravity-dock
 ```
 
 ## Changelog
+
+### v1.1.0 — Borderless Button & Free Desktop Placement
+
+- Removed the outer border around the desktop button for a cleaner look.
+- Added left-click dragging to move the desktop button anywhere on the screen, persisted per monitor in `~/.local/state/omarchy/antigravity-dock-position.json`.
+- Added smart screen-edge positioning for the right-click context menu and a *Reset button position* option.
 
 ### v1.0.0 — Initial Release
 

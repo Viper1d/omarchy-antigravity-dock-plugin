@@ -4,5 +4,6 @@
   "menu.open": "Open prompt",
   "menu.hide": "Hide prompt",
   "menu.new": "New session",
-  "menu.close": "Close session"
+  "menu.close": "Close session",
+  "menu.resetPos": "Reset button position"
 }

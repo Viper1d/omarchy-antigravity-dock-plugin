@@ -4,5 +4,6 @@
   "menu.open": "Öppna prompt",
   "menu.hide": "Dölj prompt",
   "menu.new": "Ny session",
-  "menu.close": "Stäng session"
+  "menu.close": "Stäng session",
+  "menu.resetPos": "Återställ knappens position"
 }

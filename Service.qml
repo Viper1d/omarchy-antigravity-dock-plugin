@@ -15,6 +15,57 @@ Item {
 
   readonly property string appId: "TUI.antigravity-dock"
   readonly property string scriptPath: decodeURIComponent(Qt.resolvedUrl("bin/toggle-agy").toString().replace(/^file:\/\//, ""))
+  readonly property string stateDir: Quickshell.env("XDG_STATE_HOME") || (Commons.Color.home + "/.local/state")
+
+  // Per-screen saved desktop button positions: { "<screenName>": { x, y } }
+  property var savedPositions: ({})
+
+  FileView {
+    id: positionFile
+    path: root.stateDir + "/omarchy/antigravity-dock-position.json"
+    atomicWrites: true
+    printErrors: false
+    onLoaded: root.loadPositions(text())
+    onLoadFailed: root.savedPositions = ({})
+  }
+
+  function loadPositions(raw) {
+    try {
+      var parsed = JSON.parse(raw || "{}")
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        root.savedPositions = ({})
+        return
+      }
+      var clean = {}
+      var keys = Object.keys(parsed)
+      for (var i = 0; i < keys.length && i < 16; i++) {
+        var k = String(keys[i])
+        var v = parsed[k]
+        if (v && typeof v === "object" && typeof v.x === "number" && typeof v.y === "number" && isFinite(v.x) && isFinite(v.y)) {
+          clean[k] = { x: Math.round(v.x), y: Math.round(v.y) }
+        }
+      }
+      root.savedPositions = clean
+    } catch (e) {
+      root.savedPositions = ({})
+    }
+  }
+
+  function savePosition(screenName, x, y) {
+    if (!screenName) return
+    var next = Object.assign({}, root.savedPositions)
+    next[screenName] = { x: Math.round(x), y: Math.round(y) }
+    root.savedPositions = next
+    positionFile.setText(JSON.stringify(next) + "\n")
+  }
+
+  function resetPosition(screenName) {
+    if (!screenName || !root.savedPositions[screenName]) return
+    var next = Object.assign({}, root.savedPositions)
+    delete next[screenName]
+    root.savedPositions = next
+    positionFile.setText(JSON.stringify(next) + "\n")
+  }
 
   Commons.Translations {
     id: strings
@@ -66,6 +117,7 @@ Item {
       Binding { target: win.contentItem; property: "LayoutMirroring.enabled"; value: Commons.I18n.rightToLeft }
       Binding { target: win.contentItem; property: "LayoutMirroring.childrenInherit"; value: true }
 
+      readonly property string screenName: screen && screen.name ? String(screen.name) : "default"
       readonly property var monitor: Hyprland.monitorFor(screen)
       readonly property var workspace: monitor ? monitor.activeWorkspace : null
       readonly property int workspaceId: workspace ? workspace.id : -1
@@ -133,12 +185,35 @@ Item {
       readonly property int menuGap: Style.spacing.sm
       property bool menuOpen: false
 
-      readonly property real targetX: dockedInWindow
-        ? Math.max(0, Math.min(win.width - btnSize, ipcX + ipcW - btnSize - innerInset))
+      // Drag state for freely repositioning the desktop button with left-click drag.
+      property bool dragging: false
+      property real dragX: 0
+      property real dragY: 0
+      property real pressGlobalX: 0
+      property real pressGlobalY: 0
+      property real startBtnX: 0
+      property real startBtnY: 0
+
+      readonly property var savedPos: root.savedPositions[screenName] || null
+      readonly property bool hasCustomPos: savedPos !== null
+
+      readonly property real desktopX: hasCustomPos
+        ? Math.max(0, Math.min(win.width - btnSize, savedPos.x))
         : Math.max(0, win.width - edgeGap - btnSize)
-      readonly property real targetY: dockedInWindow
-        ? Math.max(barTop, Math.min(win.height - btnSize, ipcY + innerInset))
+      readonly property real desktopY: hasCustomPos
+        ? Math.max(barTop, Math.min(win.height - btnSize, savedPos.y))
         : (barTop + edgeGap)
+
+      readonly property real targetX: dragging
+        ? dragX
+        : (dockedInWindow
+            ? Math.max(0, Math.min(win.width - btnSize, ipcX + ipcW - btnSize - innerInset))
+            : desktopX)
+      readonly property real targetY: dragging
+        ? dragY
+        : (dockedInWindow
+            ? Math.max(barTop, Math.min(win.height - btnSize, ipcY + innerInset))
+            : desktopY)
 
       visible: fullscreenMode < 2
       color: "transparent"
@@ -163,12 +238,12 @@ Item {
       Item {
         id: panelBounds
         x: Math.min(buttonCard.x, menuCard.x)
-        y: buttonCard.y
-        width: Math.max(buttonCard.width, menuCard.implicitWidth)
-        height: buttonCard.height + win.menuGap + menuCard.implicitHeight
+        y: Math.min(buttonCard.y, menuCard.y)
+        width: Math.max(buttonCard.x + buttonCard.width, menuCard.x + menuCard.implicitWidth) - x
+        height: Math.max(buttonCard.y + buttonCard.height, menuCard.y + menuCard.implicitHeight) - y
       }
 
-      onVisibleChanged: if (!visible) menuOpen = false
+      onVisibleChanged: if (!visible) { menuOpen = false; dragging = false }
       onWorkspaceIdChanged: menuOpen = false
 
       Timer {
@@ -186,25 +261,21 @@ Item {
         width: win.btnSize
         height: win.btnSize
         radius: win.dockedInWindow ? Math.max(0, Style.cornerRadius - 2) : Style.cornerRadius
+        borderSpec: Border.none()
 
         color: win.dockedInWindow
           ? (btnMouse.pressed ? Style.pressedFill : (btnMouse.containsMouse ? Style.hoverFill : "transparent"))
           : Util.alpha(
               Commons.Color.background,
-              btnMouse.pressed ? 0.96 : (btnMouse.containsMouse ? 0.92 : 0.76)
-            )
-
-        borderSpec: win.dockedInWindow
-          ? (btnMouse.containsMouse ? Border.flat(Util.alpha(Commons.Color.foreground, 0.25), Style.normalBorderWidth) : Border.none())
-          : Border.flat(
-              btnMouse.containsMouse ? Util.alpha(Commons.Color.foreground, 0.55) : Util.alpha(Commons.Color.foreground, 0.22),
-              Style.normalBorderWidth
+              btnMouse.pressed || win.dragging ? 0.92 : (btnMouse.containsMouse ? 0.86 : 0.72)
             )
 
         Behavior on x {
+          enabled: !win.dragging
           NumberAnimation { duration: Style.duration(120); easing.type: Easing.OutCubic }
         }
         Behavior on y {
+          enabled: !win.dragging
           NumberAnimation { duration: Style.duration(120); easing.type: Easing.OutCubic }
         }
         Behavior on width {
@@ -227,8 +298,8 @@ Item {
           sourceSize.height: Math.round(height * 2)
           fillMode: Image.PreserveAspectFit
           smooth: true
-          scale: btnMouse.pressed ? 0.88 : 1.0
-          opacity: btnMouse.containsMouse ? 1.0 : (win.dockedInWindow ? 0.78 : 0.86)
+          scale: btnMouse.pressed && !win.dragging ? 0.88 : 1.0
+          opacity: btnMouse.containsMouse || win.dragging ? 1.0 : (win.dockedInWindow ? 0.78 : 0.88)
           Behavior on scale {
             NumberAnimation {
               duration: Style.duration(120)
@@ -258,25 +329,76 @@ Item {
           anchors.fill: parent
           hoverEnabled: true
           acceptedButtons: Qt.LeftButton | Qt.RightButton
-          cursorShape: Qt.PointingHandCursor
+          cursorShape: win.dragging ? Qt.ClosedHandCursor : Qt.PointingHandCursor
+
+          property bool leftDown: false
+          property bool movedBeyondThreshold: false
+
           onEntered: menuCloseTimer.stop()
           onExited: if (win.menuOpen) menuCloseTimer.restart()
-          onClicked: function(mouse) {
+
+          onPressed: function(mouse) {
             if (mouse.button === Qt.RightButton) {
               win.menuOpen = !win.menuOpen
+              return
+            }
+            if (mouse.button === Qt.LeftButton) {
+              leftDown = true
+              movedBeyondThreshold = false
+              var pt = mapToItem(win.contentItem, mouse.x, mouse.y)
+              win.pressGlobalX = pt.x
+              win.pressGlobalY = pt.y
+              win.startBtnX = buttonCard.x
+              win.startBtnY = buttonCard.y
+            }
+          }
+
+          onPositionChanged: function(mouse) {
+            if (!leftDown || win.dockedInWindow) return
+            var pt = mapToItem(win.contentItem, mouse.x, mouse.y)
+            var dx = pt.x - win.pressGlobalX
+            var dy = pt.y - win.pressGlobalY
+            if (!movedBeyondThreshold && (dx * dx + dy * dy) >= 25) {
+              movedBeyondThreshold = true
+              win.menuOpen = false
+              win.dragging = true
+            }
+            if (movedBeyondThreshold) {
+              win.dragX = Math.max(0, Math.min(win.width - win.btnSize, Math.round(win.startBtnX + dx)))
+              win.dragY = Math.max(win.barTop, Math.min(win.height - win.btnSize, Math.round(win.startBtnY + dy)))
+            }
+          }
+
+          onReleased: function(mouse) {
+            if (mouse.button !== Qt.LeftButton || !leftDown) return
+            leftDown = false
+            if (movedBeyondThreshold) {
+              var finalX = win.dragX
+              var finalY = win.dragY
+              win.dragging = false
+              movedBeyondThreshold = false
+              root.savePosition(win.screenName, finalX, finalY)
             } else {
               win.menuOpen = false
               root.runAction("toggle")
             }
+          }
+
+          onCanceled: {
+            leftDown = false
+            movedBeyondThreshold = false
+            win.dragging = false
           }
         }
       }
 
       BorderSurface {
         id: menuCard
-        anchors.top: buttonCard.bottom
-        anchors.topMargin: win.menuGap
-        anchors.right: buttonCard.right
+        readonly property bool openAbove: (buttonCard.y + buttonCard.height + win.menuGap + implicitHeight) > (win.height - win.edgeGap)
+        x: Math.max(win.edgeGap, Math.min(win.width - implicitWidth - win.edgeGap, buttonCard.x + buttonCard.width - implicitWidth))
+        y: openAbove
+          ? Math.max(win.barTop + win.edgeGap, buttonCard.y - win.menuGap - implicitHeight)
+          : (buttonCard.y + buttonCard.height + win.menuGap)
         visible: win.menuOpen
         implicitWidth: menuCol.implicitWidth + Style.spacing.sm * 2 + borderLeft + borderRight
         implicitHeight: menuCol.implicitHeight + Style.spacing.sm * 2 + borderTop + borderBottom
@@ -301,7 +423,8 @@ Item {
             model: [
               { label: win.agyVisible ? strings.t("menu.hide") : strings.t("menu.open"), action: "toggle", enabled: true },
               { label: strings.t("menu.new"), action: "new", enabled: true },
-              { label: strings.t("menu.close"), action: "close", enabled: win.agyRunning }
+              { label: strings.t("menu.close"), action: "close", enabled: win.agyRunning },
+              { label: strings.t("menu.resetPos"), action: "resetPos", enabled: win.hasCustomPos && !win.dockedInWindow }
             ]
 
             delegate: Rectangle {
@@ -331,7 +454,11 @@ Item {
                 cursorShape: Qt.PointingHandCursor
                 onClicked: {
                   win.menuOpen = false
-                  root.runAction(row.modelData.action)
+                  if (row.modelData.action === "resetPos") {
+                    root.resetPosition(win.screenName)
+                  } else {
+                    root.runAction(row.modelData.action)
+                  }
                 }
               }
             }
