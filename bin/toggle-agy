@@ -6,6 +6,14 @@ SPECIAL_WS="special:antigravity-dock"
 ACTION="${1:-toggle}"
 POS_FILE="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/antigravity-dock-position.json"
 
+is_int() {
+  [[ ${1:-} =~ ^-?[0-9]+$ ]]
+}
+
+is_hex_addr() {
+  [[ ${1:-} =~ ^0x[0-9a-fA-F]+$ ]]
+}
+
 # Lock on an owner-only (0700) directory FD opened read-only — never fall back
 # to shared /tmp and never truncate a lock file path.
 if [[ -n "${XDG_RUNTIME_DIR:-}" && -d "$XDG_RUNTIME_DIR" && -O "$XDG_RUNTIME_DIR" && ! -L "$XDG_RUNTIME_DIR" ]]; then
@@ -32,6 +40,8 @@ find_window() {
 
 position_window() {
   local addr="$1"
+  is_hex_addr "$addr" || return 0
+
   local mon_json win_json mon_name mon_x mon_y mon_w mon_h bar_top bar_bottom win_w win_h
   local btn_x btn_y btn_size btn_cx btn_cy target_x target_y min_x max_x min_y max_y
 
@@ -47,27 +57,37 @@ position_window() {
       ((.height / .scale) | floor) as $rh |
       (if ((.transform // 0) % 2) == 1 then $rh else $rw end) as $lw |
       (if ((.transform // 0) % 2) == 1 then $rw else $rh end) as $lh |
-      "\(.name)|\(.x // 0)|\(.y // 0)|\($lw)|\($lh)|\(.reserved[1] // 0)|\(.reserved[3] // 0)"
+      "\(.name)|\(.x // 0 | floor)|\(.y // 0 | floor)|\($lw)|\($lh)|\(.reserved[1] // 0 | floor)|\(.reserved[3] // 0 | floor)"
     ' <<< "$mon_json"
   )
 
-  IFS='|' read -r win_w win_h < <(jq -r '"\(.size[0] // 0)|\(.size[1] // 0)"' <<< "$win_json")
-  (( win_w > 0 && win_h > 0 )) || return 0
+  IFS='|' read -r win_w win_h < <(jq -r '"\(.size[0] // 0 | floor)|\(.size[1] // 0 | floor)"' <<< "$win_json")
+
+  for val in "$mon_x" "$mon_y" "$mon_w" "$mon_h" "$bar_top" "$bar_bottom" "$win_w" "$win_h"; do
+    is_int "$val" || return 0
+  done
+  (( win_w > 0 && win_h > 0 && mon_w > 0 && mon_h > 0 )) || return 0
 
   btn_x=""
   btn_y=""
   btn_size="40"
-  if [[ -f "$POS_FILE" ]]; then
+  if [[ -f "$POS_FILE" && ! -L "$POS_FILE" && -O "$POS_FILE" ]]; then
     IFS='|' read -r btn_x btn_y btn_size < <(
       jq -r --arg mon "$mon_name" '
-        (.[$mon] // empty) | "\(.x // "")|\(.y // "")|\(.size // 40)"
+        (.[$mon] // empty) |
+        select(type == "object" and (.x | type) == "number" and (.y | type) == "number") |
+        "\(.x | floor)|\(.y | floor)|\(if (.size | type) == "number" then (.size | floor) else 40 end)"
       ' "$POS_FILE" 2>/dev/null || true
-    )
+    ) || true
   fi
 
-  # Default top-right desktop button position when no custom position is saved.
-  if [[ -z "$btn_x" || -z "$btn_y" ]]; then
-    btn_size="${btn_size:-40}"
+  # Strictly verify integer format before any Bash arithmetic evaluation.
+  if ! is_int "$btn_size" || (( btn_size < 16 || btn_size > 256 )); then
+    btn_size=40
+  fi
+
+  # Default top-right desktop button position when no valid saved position exists.
+  if ! is_int "$btn_x" || ! is_int "$btn_y"; then
     btn_x=$(( mon_w - 12 - btn_size ))
     btn_y=$(( bar_top + 12 ))
   fi
@@ -130,12 +150,14 @@ case "$ACTION" in
     fi
 
     IFS='|' read -r addr win_ws_id win_ws_name <<< "$win"
+    is_hex_addr "$addr" || exit 1
+
     active_info="$(hyprctl activeworkspace -j | jq -r '"\(.id // "")|\(.name // "")"')"
     IFS='|' read -r active_ws_id active_ws_name <<< "$active_info"
 
     if [[ ( -n "$win_ws_id" && "$win_ws_id" == "$active_ws_id" ) || ( -n "$win_ws_name" && "$win_ws_name" == "$active_ws_name" ) ]]; then
       hyprctl dispatch "hl.dsp.window.move({ workspace = \"${SPECIAL_WS}\", follow = false, window = \"address:${addr}\" })" >/dev/null
-    else
+    elif is_int "$active_ws_id"; then
       hyprctl dispatch "hl.dsp.window.move({ workspace = \"${active_ws_id}\", follow = false, window = \"address:${addr}\" })" >/dev/null
       position_window "$addr"
       hyprctl dispatch "hl.dsp.focus({ window = \"address:${addr}\" })" >/dev/null
@@ -144,7 +166,7 @@ case "$ACTION" in
 
   new)
     while IFS='|' read -r addr _ _; do
-      [[ -n "$addr" ]] && hyprctl dispatch "hl.dsp.window.close({ window = \"address:${addr}\" })" >/dev/null || true
+      is_hex_addr "$addr" && hyprctl dispatch "hl.dsp.window.close({ window = \"address:${addr}\" })" >/dev/null || true
     done < <(hyprctl clients -j | jq -r --arg cls "$APP_ID" '.[] | select(.class == $cls) | "\(.address)|\(.workspace.id // "")|\(.workspace.name // "")"')
     sleep 0.15
     launch_new
@@ -152,7 +174,7 @@ case "$ACTION" in
 
   close)
     while IFS='|' read -r addr _ _; do
-      [[ -n "$addr" ]] && hyprctl dispatch "hl.dsp.window.close({ window = \"address:${addr}\" })" >/dev/null || true
+      is_hex_addr "$addr" && hyprctl dispatch "hl.dsp.window.close({ window = \"address:${addr}\" })" >/dev/null || true
     done < <(hyprctl clients -j | jq -r --arg cls "$APP_ID" '.[] | select(.class == $cls) | "\(.address)|\(.workspace.id // "")|\(.workspace.name // "")"')
     ;;
 esac

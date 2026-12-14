@@ -93,6 +93,10 @@ omarchy plugin remove viper1d.antigravity-dock
 
 ## Changelog
 
+### v1.2.2 — Strict Integer & Address Validation in `bin/toggle-agy`
+
+- Validated all position JSON fields (`x`, `y`, `size`), monitor/window geometry values, workspace IDs, and window addresses (`^0x[0-9a-fA-F]+$`) in both `jq` and Bash before any arithmetic evaluation or Hyprland dispatch, preventing crafted state files from executing shell expressions.
+
 ### v1.2.1 — Security & Configuration Ownership Hardening
 
 - Hardened lock handling in `bin/toggle-agy`: locks on a private `0700` owner-only directory descriptor opened read-only under `$XDG_RUNTIME_DIR` (or `$XDG_STATE_HOME/omarchy` fallback) instead of truncating a shared `/tmp` path.
