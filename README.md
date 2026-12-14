@@ -93,6 +93,10 @@ omarchy plugin remove viper1d.antigravity-dock
 
 ## Changelog
 
+### v1.2.0 — Button-Anchored Window Opening
+
+- The floating prompt window now opens anchored to wherever you placed the desktop button (expanding leftward from the right half, rightward from the left half, upward from the bottom half, and downward from the top half, clamped cleanly inside screen bounds).
+
 ### v1.1.0 — Borderless Button & Free Desktop Placement
 
 - Removed the outer border around the desktop button for a cleaner look.

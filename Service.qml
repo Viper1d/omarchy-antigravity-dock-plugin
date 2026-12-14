@@ -51,10 +51,10 @@ Item {
     }
   }
 
-  function savePosition(screenName, x, y) {
+  function savePosition(screenName, x, y, size) {
     if (!screenName) return
     var next = Object.assign({}, root.savedPositions)
-    next[screenName] = { x: Math.round(x), y: Math.round(y) }
+    next[screenName] = { x: Math.round(x), y: Math.round(y), size: Math.round(size || 40) }
     root.savedPositions = next
     positionFile.setText(JSON.stringify(next) + "\n")
   }
@@ -377,7 +377,7 @@ Item {
               var finalY = win.dragY
               win.dragging = false
               movedBeyondThreshold = false
-              root.savePosition(win.screenName, finalX, finalY)
+              root.savePosition(win.screenName, finalX, finalY, win.btnSize)
             } else {
               win.menuOpen = false
               root.runAction("toggle")

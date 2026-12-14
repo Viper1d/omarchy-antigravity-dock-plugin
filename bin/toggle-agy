@@ -5,6 +5,7 @@ APP_ID="TUI.antigravity-dock"
 SPECIAL_WS="special:antigravity-dock"
 ACTION="${1:-toggle}"
 LOCK_FILE="${XDG_RUNTIME_DIR:-/tmp}/viper1d-antigravity-dock.lock"
+POS_FILE="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/antigravity-dock-position.json"
 
 exec 9>"$LOCK_FILE"
 flock -n 9 || exit 0
@@ -16,10 +17,95 @@ find_window() {
   '
 }
 
+position_window() {
+  local addr="$1"
+  local mon_json win_json mon_name mon_x mon_y mon_w mon_h bar_top bar_bottom win_w win_h
+  local btn_x btn_y btn_size btn_cx btn_cy target_x target_y min_x max_x min_y max_y
+
+  mon_json="$(hyprctl monitors -j | jq -c 'map(select(.focused)) | first // empty')"
+  [[ -n "$mon_json" ]] || return 0
+
+  win_json="$(hyprctl clients -j | jq -c --arg addr "$addr" 'map(select(.address == $addr)) | first // empty')"
+  [[ -n "$win_json" ]] || return 0
+
+  IFS='|' read -r mon_name mon_x mon_y mon_w mon_h bar_top bar_bottom < <(
+    jq -r '
+      ((.width / .scale) | floor) as $rw |
+      ((.height / .scale) | floor) as $rh |
+      (if ((.transform // 0) % 2) == 1 then $rh else $rw end) as $lw |
+      (if ((.transform // 0) % 2) == 1 then $rw else $rh end) as $lh |
+      "\(.name)|\(.x // 0)|\(.y // 0)|\($lw)|\($lh)|\(.reserved[1] // 0)|\(.reserved[3] // 0)"
+    ' <<< "$mon_json"
+  )
+
+  IFS='|' read -r win_w win_h < <(jq -r '"\(.size[0] // 0)|\(.size[1] // 0)"' <<< "$win_json")
+  (( win_w > 0 && win_h > 0 )) || return 0
+
+  btn_x=""
+  btn_y=""
+  btn_size="40"
+  if [[ -f "$POS_FILE" ]]; then
+    IFS='|' read -r btn_x btn_y btn_size < <(
+      jq -r --arg mon "$mon_name" '
+        (.[$mon] // empty) | "\(.x // "")|\(.y // "")|\(.size // 40)"
+      ' "$POS_FILE" 2>/dev/null || true
+    )
+  fi
+
+  # Default top-right desktop button position when no custom position is saved.
+  if [[ -z "$btn_x" || -z "$btn_y" ]]; then
+    btn_size="${btn_size:-40}"
+    btn_x=$(( mon_w - 12 - btn_size ))
+    btn_y=$(( bar_top + 12 ))
+  fi
+
+  btn_cx=$(( btn_x + btn_size / 2 ))
+  btn_cy=$(( btn_y + btn_size / 2 ))
+
+  # Anchor the window edge to the button's screen quadrant so it expands
+  # inward from the button (leftward from right half, upward from bottom half).
+  if (( btn_cx >= mon_w / 2 )); then
+    target_x=$(( mon_x + btn_x + btn_size - win_w ))
+  else
+    target_x=$(( mon_x + btn_x ))
+  fi
+
+  if (( btn_cy >= (mon_h + bar_top - bar_bottom) / 2 )); then
+    target_y=$(( mon_y + btn_y + btn_size - win_h ))
+  else
+    target_y=$(( mon_y + btn_y ))
+  fi
+
+  min_x=$(( mon_x + 8 ))
+  max_x=$(( mon_x + mon_w - win_w - 8 ))
+  min_y=$(( mon_y + bar_top + 8 ))
+  max_y=$(( mon_y + mon_h - bar_bottom - win_h - 8 ))
+
+  (( max_x < min_x )) && max_x="$min_x"
+  (( max_y < min_y )) && max_y="$min_y"
+  (( target_x < min_x )) && target_x="$min_x"
+  (( target_x > max_x )) && target_x="$max_x"
+  (( target_y < min_y )) && target_y="$min_y"
+  (( target_y > max_y )) && target_y="$max_y"
+
+  hyprctl dispatch "hl.dsp.window.move({ x = ${target_x}, y = ${target_y}, window = \"address:${addr}\" })" >/dev/null
+}
+
 launch_new() {
   cd "$HOME"
   nohup omarchy-launch-tui --app-id="$APP_ID" --title="Antigravity" agy 9>&- >/dev/null 2>&1 &
-  sleep 0.45
+
+  # Wait briefly for the window to map, then position it relative to the button.
+  local win addr i
+  for i in $(seq 1 30); do
+    sleep 0.05
+    win="$(find_window || true)"
+    if [[ -n "$win" ]]; then
+      IFS='|' read -r addr _ _ <<< "$win"
+      position_window "$addr"
+      return 0
+    fi
+  done
 }
 
 case "$ACTION" in
@@ -38,6 +124,7 @@ case "$ACTION" in
       hyprctl dispatch "hl.dsp.window.move({ workspace = \"${SPECIAL_WS}\", follow = false, window = \"address:${addr}\" })" >/dev/null
     else
       hyprctl dispatch "hl.dsp.window.move({ workspace = \"${active_ws_id}\", follow = false, window = \"address:${addr}\" })" >/dev/null
+      position_window "$addr"
       hyprctl dispatch "hl.dsp.focus({ window = \"address:${addr}\" })" >/dev/null
     fi
     ;;
