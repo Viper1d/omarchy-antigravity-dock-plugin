@@ -18,8 +18,7 @@ is_hex_addr() {
 # never modifies any user Hyprland configuration file on disk).
 ensure_hypr_rules() {
   hyprctl eval '
-if _G._viper1d_antigravity_dock_ready then return end
-_G._viper1d_antigravity_dock_ready = true
+if _G._viper1d_antigravity_dock and _G._viper1d_antigravity_dock.active then return end
 
 if o and o.window then
   o.window("^TUI\\.antigravity-dock$", {
@@ -42,16 +41,20 @@ hl.layer_rule({
   ignore_alpha = 0.3,
 })
 
-local agy_esc_bind = nil
+local st = { active = true, esc_bind = nil, subs = {} }
+_G._viper1d_antigravity_dock = st
+
 local function bind_alive(kb)
   return kb ~= nil and tostring(kb) ~= "HL.Keybind(expired)"
 end
 
 local function sync_agy_escape(window)
+  if not st.active then return end
   local active = window ~= nil and window.class == "TUI.antigravity-dock"
   if active then
-    if not bind_alive(agy_esc_bind) then
-      agy_esc_bind = hl.bind("ESCAPE", function()
+    if not bind_alive(st.esc_bind) then
+      st.esc_bind = hl.bind("ESCAPE", function()
+        if not st.active then return end
         local w = hl.get_active_window()
         if w and w.class == "TUI.antigravity-dock" then
           hl.dispatch(hl.dsp.window.move({
@@ -62,22 +65,102 @@ local function sync_agy_escape(window)
         end
       end)
     end
-    agy_esc_bind:set_enabled(true)
-  elseif bind_alive(agy_esc_bind) then
-    agy_esc_bind:set_enabled(false)
+    st.esc_bind:set_enabled(true)
+  elseif bind_alive(st.esc_bind) then
+    st.esc_bind:set_enabled(false)
   end
 end
 
-hl.on("window.active", sync_agy_escape)
-hl.on("window.destroy", function() sync_agy_escape(hl.get_active_window()) end)
+table.insert(st.subs, hl.on("window.active", sync_agy_escape))
+table.insert(st.subs, hl.on("window.destroy", function() sync_agy_escape(hl.get_active_window()) end))
 sync_agy_escape(hl.get_active_window())
 ' >/dev/null 2>&1 || true
 }
 
-if [[ "$ACTION" == "init-hypr" ]]; then
-  ensure_hypr_rules
-  exit 0
-fi
+# Revoke runtime compositor callbacks and Escape binding when the plugin is
+# disabled, unloaded, or removed.
+teardown_hypr_rules() {
+  hyprctl eval '
+local st = _G._viper1d_antigravity_dock
+if not st then return end
+st.active = false
+if st.subs then
+  for _, sub in ipairs(st.subs) do
+    if sub and type(sub.remove) == "function" then
+      pcall(sub.remove, sub)
+    end
+  end
+end
+if st.esc_bind and tostring(st.esc_bind) ~= "HL.Keybind(expired)" then
+  pcall(st.esc_bind.set_enabled, st.esc_bind, false)
+  if type(st.esc_bind.unbind) == "function" then
+    pcall(st.esc_bind.unbind, st.esc_bind)
+  end
+end
+_G._viper1d_antigravity_dock = nil
+' >/dev/null 2>&1 || true
+}
+
+# Marker-checked cleanup for users upgrading from v1.0.0–v1.2.2 who previously
+# installed the static Hyprland rules file and managed require line.
+cleanup_legacy_rules() {
+  local hypr_dir="${XDG_CONFIG_HOME:-$HOME/.config}/hypr"
+  local dest_lua="$hypr_dir/antigravity-dock.lua"
+  local hyprland_lua="$hypr_dir/hyprland.lua"
+  local owner_marker="-- antigravity-dock:managed (viper1d.antigravity-dock)"
+  local require_line='require("hypr.antigravity-dock") -- antigravity-dock:managed'
+  local changed=0
+  local tmp=""
+  trap 'rm -f "${tmp:-}"' RETURN
+
+  if [[ -f "$hyprland_lua" && ! -L "$hyprland_lua" ]] && grep -Fxq "$require_line" "$hyprland_lua"; then
+    cp "$hyprland_lua" "${hyprland_lua}.bak.$(date +%s)"
+    tmp="$(mktemp "${hypr_dir}/.hyprland.lua.XXXXXX")"
+    chmod --reference="$hyprland_lua" "$tmp"
+    grep -Fvx "$require_line" "$hyprland_lua" > "$tmp" || true
+    mv "$tmp" "$hyprland_lua"
+    tmp=""
+    changed=1
+  fi
+
+  if [[ -L "$dest_lua" ]]; then
+    echo "Skipping symlink $dest_lua (not managed by Antigravity Dock)." >&2
+  elif [[ -f "$dest_lua" ]]; then
+    local first_line
+    first_line="$(head -n 1 "$dest_lua" 2>/dev/null || true)"
+    if [[ "$first_line" == "$owner_marker" ]]; then
+      rm -f "$dest_lua"
+      changed=1
+    else
+      echo "Preserving user-owned $dest_lua (missing managed marker '$owner_marker')." >&2
+    fi
+  fi
+
+  if (( changed )) && command -v hyprctl >/dev/null 2>&1; then
+    hyprctl reload >/dev/null || true
+  fi
+
+  if (( changed )); then
+    echo "Removed legacy Antigravity Dock managed Hyprland rules."
+  else
+    echo "No legacy managed Antigravity Dock Hyprland rules found."
+  fi
+}
+
+case "$ACTION" in
+  init-hypr)
+    ensure_hypr_rules
+    exit 0
+    ;;
+  teardown-hypr)
+    teardown_hypr_rules
+    exit 0
+    ;;
+  cleanup-legacy-rules)
+    cleanup_legacy_rules
+    exit 0
+    ;;
+esac
 
 # Lock on an owner-only (0700) directory FD opened read-only — never fall back
 # to shared /tmp and never truncate a lock file path.

@@ -85,12 +85,13 @@ Item {
   }
 
   function runAction(action) {
-    if (action !== "toggle" && action !== "new" && action !== "close" && action !== "init-hypr") return
+    if (action !== "toggle" && action !== "new" && action !== "close" && action !== "init-hypr" && action !== "teardown-hypr") return
     Util.execArgv([root.scriptPath, action])
-    if (action !== "init-hypr") root.refreshTicks = 8
+    if (action !== "init-hypr" && action !== "teardown-hypr") root.refreshTicks = 8
   }
 
   Component.onCompleted: root.runAction("init-hypr")
+  Component.onDestruction: Util.execArgv([root.scriptPath, "teardown-hypr"])
 
   Connections {
     target: Hyprland

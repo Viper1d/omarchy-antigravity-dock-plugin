@@ -70,13 +70,28 @@ o.bind("SUPER + SHIFT + A", "Antigravity Dock", "omarchy-shell viper1d.antigravi
 omarchy plugin update viper1d.antigravity-dock
 ```
 
+> **Upgrading from v1.0.0–v1.2.2?** If you previously installed the static `~/.config/hypr/antigravity-dock.lua` file, you can remove the legacy managed file and `require` line safely with:
+>
+> ```sh
+> ~/.config/omarchy/plugins/viper1d.antigravity-dock/bin/toggle-agy cleanup-legacy-rules
+> ```
+>
+> This verifies the managed ownership marker before removing anything and leaves unmarked user-owned files untouched.
+
 ## Uninstall
 
 ```sh
 omarchy plugin remove viper1d.antigravity-dock
 ```
 
+Disabling or removing the plugin automatically tears down its runtime Hyprland event callbacks and scoped `Esc` binding.
+
 ## Changelog
+
+### v1.3.1 — Runtime Teardown & Legacy Upgrade Cleanup
+
+- Added `teardown-hypr` in `bin/toggle-agy` and `Component.onDestruction` in `Service.qml` to unsubscribe Hyprland `hl.on(...)` callbacks (`sub:remove()`) and unbind the scoped `Escape` keybind (`esc_bind:unbind()`) when the plugin is disabled, unloaded, or removed.
+- Added a marker-checked, symlink-safe `bin/toggle-agy cleanup-legacy-rules` path for users upgrading from `v1.0.0`–`v1.2.2` who previously installed `~/.config/hypr/antigravity-dock.lua`.
 
 ### v1.3.0 — Zero-Config One-Command Install
 
