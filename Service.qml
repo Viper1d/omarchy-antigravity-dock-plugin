@@ -85,9 +85,20 @@ Item {
   }
 
   function runAction(action) {
-    if (action !== "toggle" && action !== "new" && action !== "close") return
+    if (action !== "toggle" && action !== "new" && action !== "close" && action !== "init-hypr") return
     Util.execArgv([root.scriptPath, action])
-    root.refreshTicks = 8
+    if (action !== "init-hypr") root.refreshTicks = 8
+  }
+
+  Component.onCompleted: root.runAction("init-hypr")
+
+  Connections {
+    target: Hyprland
+    function onRawEvent(event) {
+      if (event && event.name === "configreloaded") {
+        root.runAction("init-hypr")
+      }
+    }
   }
 
   IpcHandler {

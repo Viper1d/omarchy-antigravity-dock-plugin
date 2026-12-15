@@ -14,6 +14,71 @@ is_hex_addr() {
   [[ ${1:-} =~ ^0x[0-9a-fA-F]+$ ]]
 }
 
+# Register ephemeral Hyprland rules & scoped Escape binding in memory (idempotent;
+# never modifies any user Hyprland configuration file on disk).
+ensure_hypr_rules() {
+  hyprctl eval '
+if _G._viper1d_antigravity_dock_ready then return end
+_G._viper1d_antigravity_dock_ready = true
+
+if o and o.window then
+  o.window("^TUI\\.antigravity-dock$", {
+    float = true,
+    size = { "(monitor_w*0.30)", "(monitor_h*0.66)" },
+    move = { "(monitor_w-window_w-12)", "(42)" },
+  })
+end
+
+hl.window_rule({
+  match = { class = "^TUI\\.antigravity-dock$" },
+  ["hyprbars:no_bar"] = true,
+})
+
+hl.layer_rule({
+  match = { namespace = "^omarchy-antigravity-dock$" },
+  no_anim = true,
+  animation = "none",
+  blur = true,
+  ignore_alpha = 0.3,
+})
+
+local agy_esc_bind = nil
+local function bind_alive(kb)
+  return kb ~= nil and tostring(kb) ~= "HL.Keybind(expired)"
+end
+
+local function sync_agy_escape(window)
+  local active = window ~= nil and window.class == "TUI.antigravity-dock"
+  if active then
+    if not bind_alive(agy_esc_bind) then
+      agy_esc_bind = hl.bind("ESCAPE", function()
+        local w = hl.get_active_window()
+        if w and w.class == "TUI.antigravity-dock" then
+          hl.dispatch(hl.dsp.window.move({
+            workspace = "special:antigravity-dock",
+            follow = false,
+            window = w,
+          }))
+        end
+      end)
+    end
+    agy_esc_bind:set_enabled(true)
+  elseif bind_alive(agy_esc_bind) then
+    agy_esc_bind:set_enabled(false)
+  end
+end
+
+hl.on("window.active", sync_agy_escape)
+hl.on("window.destroy", function() sync_agy_escape(hl.get_active_window()) end)
+sync_agy_escape(hl.get_active_window())
+' >/dev/null 2>&1 || true
+}
+
+if [[ "$ACTION" == "init-hypr" ]]; then
+  ensure_hypr_rules
+  exit 0
+fi
+
 # Lock on an owner-only (0700) directory FD opened read-only — never fall back
 # to shared /tmp and never truncate a lock file path.
 if [[ -n "${XDG_RUNTIME_DIR:-}" && -d "$XDG_RUNTIME_DIR" && -O "$XDG_RUNTIME_DIR" && ! -L "$XDG_RUNTIME_DIR" ]]; then
@@ -125,6 +190,7 @@ position_window() {
 }
 
 launch_new() {
+  ensure_hypr_rules
   cd "$HOME"
   nohup omarchy-launch-tui --app-id="$APP_ID" --title="Antigravity" agy 9>&- >/dev/null 2>&1 &
 
@@ -158,6 +224,7 @@ case "$ACTION" in
     if [[ ( -n "$win_ws_id" && "$win_ws_id" == "$active_ws_id" ) || ( -n "$win_ws_name" && "$win_ws_name" == "$active_ws_name" ) ]]; then
       hyprctl dispatch "hl.dsp.window.move({ workspace = \"${SPECIAL_WS}\", follow = false, window = \"address:${addr}\" })" >/dev/null
     elif is_int "$active_ws_id"; then
+      ensure_hypr_rules
       hyprctl dispatch "hl.dsp.window.move({ workspace = \"${active_ws_id}\", follow = false, window = \"address:${addr}\" })" >/dev/null
       position_window "$addr"
       hyprctl dispatch "hl.dsp.focus({ window = \"address:${addr}\" })" >/dev/null

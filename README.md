@@ -29,23 +29,13 @@ Theme-aware desktop quick-launch button for [Omarchy](https://omarchy.org/) that
 
 ## Installation
 
-### 1. Install and enable the Omarchy shell plugin
+Install and enable directly from GitHub with a single command — no manual Hyprland configuration or `sudo`/`pkexec` required:
 
 ```sh
 omarchy plugin add https://github.com/Viper1d/omarchy-antigravity-dock-plugin --enable
 ```
 
-### 2. Install the companion Hyprland rules
-
-The Hyprland rules configure the floating window size/position, hide `hyprbars` on the prompt window, enable glassy blur behind the desktop button, enlarge border resize grab handles, and enable window-scoped `Esc` to hide:
-
-```sh
-~/.config/omarchy/plugins/viper1d.antigravity-dock/bin/install-hypr-rules
-```
-
-This copies [hypr/antigravity-dock.lua](hypr/antigravity-dock.lua) (with an explicit managed marker) to `~/.config/hypr/antigravity-dock.lua`, backs up `~/.config/hypr/hyprland.lua`, appends a single managed `require("hypr.antigravity-dock")` line, and validates with `hyprctl reload` + `hyprctl configerrors`. Existing user-owned files without the managed marker are never overwritten or deleted. No `sudo` or `pkexec` is required.
-
-> Prefer manual setup? Copy [hypr/antigravity-dock.lua](hypr/antigravity-dock.lua) into `~/.config/hypr/` and add `require("hypr.antigravity-dock")` to `~/.config/hypr/hyprland.lua`.
+Antigravity Dock automatically registers its floating window rules, `hyprbars:no_bar`, glassy button blur, and window-scoped `Esc` binding in Hyprland's live runtime via `hyprctl eval` (and re-applies them automatically after `hyprctl reload`) without modifying any file in `~/.config/hypr/`.
 
 ## Usage & Controls
 
@@ -76,28 +66,22 @@ o.bind("SUPER + SHIFT + A", "Antigravity Dock", "omarchy-shell viper1d.antigravi
 
 ## Updating
 
-Update the git-managed plugin with the Omarchy CLI:
-
 ```sh
 omarchy plugin update viper1d.antigravity-dock
 ```
 
-If a release updates the companion Hyprland rules, re-run the rules installer to refresh `~/.config/hypr/antigravity-dock.lua`:
-
-```sh
-~/.config/omarchy/plugins/viper1d.antigravity-dock/bin/install-hypr-rules
-```
-
 ## Uninstall
 
-Remove the Hyprland rules first, then remove the plugin:
-
 ```sh
-~/.config/omarchy/plugins/viper1d.antigravity-dock/bin/uninstall-hypr-rules
 omarchy plugin remove viper1d.antigravity-dock
 ```
 
 ## Changelog
+
+### v1.3.0 — Zero-Config One-Command Install
+
+- Removed the separate Hyprland rules installer (`bin/install-hypr-rules`, `bin/uninstall-hypr-rules`, and `hypr/antigravity-dock.lua`).
+- Antigravity Dock now applies its ephemeral floating window rules, `hyprbars:no_bar`, glassy button blur, and window-scoped `Esc` binding directly in Hyprland's runtime via `hyprctl eval` on startup and after `hyprctl reload` — zero edits to `~/.config/hypr/` and a single-command install/uninstall.
 
 ### v1.2.2 — Strict Integer & Address Validation in `bin/toggle-agy`
 
