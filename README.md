@@ -11,13 +11,15 @@ Theme-aware desktop quick-launch button for [Omarchy](https://omarchy.org/) that
 
 ## Features
 
-- **Desktop Button That Docks Into the Window:**
-  - When closed, a glassy Omarchy-styled Antigravity button sits cleanly in the top-right corner of the desktop below the status bar (with a subtle accent indicator dot whenever a session is running in the background).
-  - When opened, the button smoothly glides into the top-right corner *inside* the prompt window, drops its outer frame, and automatically tracks the window as you move or resize it.
-- **Persistent CLI Session:** Clicking the button a second time — or pressing `Esc` while the window is focused — hides the window silently to a background special workspace (`special:antigravity-dock`) without terminating your active `agy` conversation. Clicking again restores the exact same session, position, and size.
-- **Zero Titlebar Clutter:** Disables `hyprbars` only on the Antigravity Dock window so the prompt aligns flush with the corner button. Resize from any border or corner with left-click drag, and move with `Super` + left-click drag.
+- **Borderless, Draggable Desktop Button That Docks Into the Window:**
+  - When closed, a clean borderless glassy Antigravity button sits on your desktop (defaults to top-right below the status bar, with a subtle accent dot whenever a session is running in the background).
+  - **Drag it anywhere** on your desktop with left-click + drag — its position is remembered per monitor in `~/.local/state/omarchy/antigravity-dock-position.json` (with *Reset button position* in the right-click menu).
+  - When opened, the button glides smoothly into the top-right corner *inside* the prompt window and tracks it as you move or resize it.
+- **Button-Anchored Window Opening:** The floating prompt window opens anchored to wherever you placed the desktop button — expanding inward from that screen quadrant (upward from the bottom half, downward from the top half, leftward from the right half, rightward from the left half) while staying clamped inside screen bounds.
+- **Persistent CLI Session:** Clicking the button a second time — or pressing `Esc` while the window is focused — hides the window silently to a background special workspace (`special:antigravity-dock`, `follow = false`) without terminating your active `agy` conversation. Clicking again restores the exact same session and size.
+- **Zero Titlebar Clutter:** Disables `hyprbars` only on the Antigravity Dock window so the prompt aligns cleanly. Resize from any border or corner with left-click drag, and move with `Super` + left-click drag.
 - **Scoped `Esc` to Hide:** Uses Hyprland's Lua event API to bind `Escape` *only* while `TUI.antigravity-dock` has focus, immediately disabling the bind everywhere else so `Escape` works normally in editors, browsers, and other terminals.
-- **Omarchy Native:** Built as a `service` plugin running inside `omarchy-shell` using `Commons.Color`, `Style` tokens, `BorderSurface`, `Style.duration()` motion, `PlainText` UI safety, dark/light SVG icon switching, fullscreen auto-hide, RTL mirroring, and live translations (`en`, `sv`).
+- **Omarchy Native:** Built as a `service` plugin running inside `omarchy-shell` using `Commons.Color`, `Style` tokens, `BorderSurface`, `Style.duration()` motion, `PlainText` UI safety, `Util.execArgv`, dark/light SVG icon switching, fullscreen auto-hide, RTL mirroring, and live translations (`en`, `sv`).
 
 ## Requirements
 
@@ -41,7 +43,7 @@ The Hyprland rules configure the floating window size/position, hide `hyprbars` 
 ~/.config/omarchy/plugins/viper1d.antigravity-dock/bin/install-hypr-rules
 ```
 
-This copies [hypr/antigravity-dock.lua](hypr/antigravity-dock.lua) to `~/.config/hypr/antigravity-dock.lua`, backs up `~/.config/hypr/hyprland.lua`, appends a single `require("hypr.antigravity-dock")` line, and validates with `hyprctl reload` + `hyprctl configerrors`.
+This copies [hypr/antigravity-dock.lua](hypr/antigravity-dock.lua) (with an explicit managed marker) to `~/.config/hypr/antigravity-dock.lua`, backs up `~/.config/hypr/hyprland.lua`, appends a single managed `require("hypr.antigravity-dock")` line, and validates with `hyprctl reload` + `hyprctl configerrors`. Existing user-owned files without the managed marker are never overwritten or deleted. No `sudo` or `pkexec` is required.
 
 > Prefer manual setup? Copy [hypr/antigravity-dock.lua](hypr/antigravity-dock.lua) into `~/.config/hypr/` and add `require("hypr.antigravity-dock")` to `~/.config/hypr/hyprland.lua`.
 
