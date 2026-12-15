@@ -84,14 +84,16 @@ Item {
     }
   }
 
+  readonly property string teardownLua: 'local st = _G._viper1d_antigravity_dock; if not st then return end; st.active = false; if st.subs then for _, sub in ipairs(st.subs) do if sub and type(sub.remove) == "function" then pcall(sub.remove, sub) end end end; if st.esc_bind and tostring(st.esc_bind) ~= "HL.Keybind(expired)" then pcall(st.esc_bind.set_enabled, st.esc_bind, false); if type(st.esc_bind.unbind) == "function" then pcall(st.esc_bind.unbind, st.esc_bind) end end; _G._viper1d_antigravity_dock = nil'
+
   function runAction(action) {
-    if (action !== "toggle" && action !== "new" && action !== "close" && action !== "init-hypr" && action !== "teardown-hypr") return
+    if (action !== "toggle" && action !== "new" && action !== "close" && action !== "init-hypr") return
     Util.execArgv([root.scriptPath, action])
-    if (action !== "init-hypr" && action !== "teardown-hypr") root.refreshTicks = 8
+    if (action !== "init-hypr") root.refreshTicks = 8
   }
 
   Component.onCompleted: root.runAction("init-hypr")
-  Component.onDestruction: Util.execArgv([root.scriptPath, "teardown-hypr"])
+  Component.onDestruction: Quickshell.execDetached(["hyprctl", "eval", root.teardownLua])
 
   Connections {
     target: Hyprland

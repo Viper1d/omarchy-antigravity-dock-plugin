@@ -88,6 +88,10 @@ Disabling or removing the plugin automatically tears down its runtime Hyprland e
 
 ## Changelog
 
+### v1.3.2 — Script-Independent Runtime Teardown
+
+- Updated `Component.onDestruction` in `Service.qml` to invoke `Quickshell.execDetached(["hyprctl", "eval", root.teardownLua])` directly from memory so revoking the compositor callbacks and `Escape` binding succeeds even if `omarchy plugin remove` deletes the plugin directory before teardown executes.
+
 ### v1.3.1 — Runtime Teardown & Legacy Upgrade Cleanup
 
 - Added `teardown-hypr` in `bin/toggle-agy` and `Component.onDestruction` in `Service.qml` to unsubscribe Hyprland `hl.on(...)` callbacks (`sub:remove()`) and unbind the scoped `Escape` keybind (`esc_bind:unbind()`) when the plugin is disabled, unloaded, or removed.
