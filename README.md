@@ -5,6 +5,10 @@ Theme-aware desktop quick-launch button for [Omarchy](https://omarchy.org/) that
 [![Release](https://img.shields.io/github/v/release/Viper1d/omarchy-antigravity-dock-plugin)](https://github.com/Viper1d/omarchy-antigravity-dock-plugin/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
+| Desktop Button (Closed) | Docked Prompt Window (Open) |
+| :---: | :---: |
+| ![Antigravity Dock desktop button](screenshots/closed.jpg) | ![Antigravity Dock open prompt window](preview.jpg) |
+
 ## Features
 
 - **Desktop Button That Docks Into the Window:**
