@@ -29,7 +29,7 @@ Theme-aware desktop quick-launch button for [Omarchy](https://omarchy.org/) that
 
 ## Installation
 
-Install and enable directly from GitHub with a single command — no manual Hyprland configuration or `sudo`/`pkexec` required:
+Install and enable directly from GitHub with a single command — no manual Hyprland configuration or elevated privileges required:
 
 ```sh
 omarchy plugin add https://github.com/Viper1d/omarchy-antigravity-dock-plugin --enable
