@@ -4,6 +4,7 @@ set -euo pipefail
 APP_ID="TUI.antigravity-dock"
 SPECIAL_WS="special:antigravity-dock"
 ACTION="${1:-toggle}"
+INSTANCE_TOKEN="${2:-}"
 POS_FILE="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/antigravity-dock-position.json"
 
 is_int() {
@@ -14,11 +15,36 @@ is_hex_addr() {
   [[ ${1:-} =~ ^0x[0-9a-fA-F]+$ ]]
 }
 
-# Register ephemeral Hyprland rules & scoped Escape binding in memory (idempotent;
-# never modifies any user Hyprland configuration file on disk).
+is_instance_token() {
+  [[ ${1:-} =~ ^[0-9]+-[0-9]+$ ]]
+}
+
+# Register ephemeral Hyprland rules & scoped Escape binding in memory, bound to
+# the calling plugin instance token so any late registration after teardown is
+# ignored and never restores callbacks or Escape on a surviving prompt.
 ensure_hypr_rules() {
-  hyprctl eval '
-if _G._viper1d_antigravity_dock and _G._viper1d_antigravity_dock.active then return end
+  is_instance_token "$INSTANCE_TOKEN" || return 0
+  hyprctl eval "local tok = \"${INSTANCE_TOKEN}\"
+"'
+_G._viper1d_antigravity_dock_revoked = _G._viper1d_antigravity_dock_revoked or {}
+if _G._viper1d_antigravity_dock_revoked[tok] then return end
+
+local prev = _G._viper1d_antigravity_dock
+if prev and prev.active and prev.token == tok then return end
+
+if prev then
+  prev.active = false
+  if prev.subs then
+    for _, sub in ipairs(prev.subs) do
+      if sub and type(sub.remove) == "function" then pcall(sub.remove, sub) end
+    end
+  end
+  if prev.esc_bind and tostring(prev.esc_bind) ~= "HL.Keybind(expired)" then
+    pcall(prev.esc_bind.set_enabled, prev.esc_bind, false)
+    if type(prev.esc_bind.unbind) == "function" then pcall(prev.esc_bind.unbind, prev.esc_bind) end
+  end
+  _G._viper1d_antigravity_dock = nil
+end
 
 if o and o.window then
   o.window("^TUI\\.antigravity-dock$", {
@@ -41,7 +67,7 @@ hl.layer_rule({
   ignore_alpha = 0.3,
 })
 
-local st = { active = true, esc_bind = nil, subs = {} }
+local st = { active = true, token = tok, esc_bind = nil, subs = {} }
 _G._viper1d_antigravity_dock = st
 
 local function bind_alive(kb)
@@ -49,12 +75,12 @@ local function bind_alive(kb)
 end
 
 local function sync_agy_escape(window)
-  if not st.active then return end
+  if not st.active or _G._viper1d_antigravity_dock_revoked[tok] then return end
   local active = window ~= nil and window.class == "TUI.antigravity-dock"
   if active then
     if not bind_alive(st.esc_bind) then
       st.esc_bind = hl.bind("ESCAPE", function()
-        if not st.active then return end
+        if not st.active or _G._viper1d_antigravity_dock_revoked[tok] then return end
         local w = hl.get_active_window()
         if w and w.class == "TUI.antigravity-dock" then
           hl.dispatch(hl.dsp.window.move({
@@ -80,9 +106,19 @@ sync_agy_escape(hl.get_active_window())
 # Revoke runtime compositor callbacks and Escape binding when the plugin is
 # disabled, unloaded, or removed.
 teardown_hypr_rules() {
-  hyprctl eval '
+  local tok_lua=""
+  if is_instance_token "$INSTANCE_TOKEN"; then
+    tok_lua="local tok = \"${INSTANCE_TOKEN}\""
+  else
+    tok_lua="local tok = nil"
+  fi
+  hyprctl eval "${tok_lua}
+"'
+_G._viper1d_antigravity_dock_revoked = _G._viper1d_antigravity_dock_revoked or {}
+if tok then _G._viper1d_antigravity_dock_revoked[tok] = true end
 local st = _G._viper1d_antigravity_dock
 if not st then return end
+if tok and st.token ~= tok then return end
 st.active = false
 if st.subs then
   for _, sub in ipairs(st.subs) do

@@ -88,6 +88,10 @@ Disabling or removing the plugin automatically tears down its runtime Hyprland e
 
 ## Changelog
 
+### v1.3.3 — Lifecycle-Scoped Registration & Teardown Tokens
+
+- Bound runtime Hyprland registration and teardown to a unique per-instance token (`instanceToken`) with a compositor-side revocation set (`_G._viper1d_antigravity_dock_revoked`), ensuring that a late or out-of-order registration process running after `Component.onDestruction` stays inactive and never restores callbacks or the `Escape` binding on a surviving prompt.
+
 ### v1.3.2 — Script-Independent Runtime Teardown
 
 - Updated `Component.onDestruction` in `Service.qml` to invoke `Quickshell.execDetached(["hyprctl", "eval", root.teardownLua])` directly from memory so revoking the compositor callbacks and `Escape` binding succeeds even if `omarchy plugin remove` deletes the plugin directory before teardown executes.

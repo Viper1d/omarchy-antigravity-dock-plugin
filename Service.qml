@@ -84,11 +84,12 @@ Item {
     }
   }
 
-  readonly property string teardownLua: 'local st = _G._viper1d_antigravity_dock; if not st then return end; st.active = false; if st.subs then for _, sub in ipairs(st.subs) do if sub and type(sub.remove) == "function" then pcall(sub.remove, sub) end end end; if st.esc_bind and tostring(st.esc_bind) ~= "HL.Keybind(expired)" then pcall(st.esc_bind.set_enabled, st.esc_bind, false); if type(st.esc_bind.unbind) == "function" then pcall(st.esc_bind.unbind, st.esc_bind) end end; _G._viper1d_antigravity_dock = nil'
+  readonly property string instanceToken: String(Date.now()) + "-" + String(Math.floor(Math.random() * 1000000000))
+  readonly property string teardownLua: 'local tok = "' + instanceToken + '"; _G._viper1d_antigravity_dock_revoked = _G._viper1d_antigravity_dock_revoked or {}; _G._viper1d_antigravity_dock_revoked[tok] = true; local st = _G._viper1d_antigravity_dock; if not st or st.token ~= tok then return end; st.active = false; if st.subs then for _, sub in ipairs(st.subs) do if sub and type(sub.remove) == "function" then pcall(sub.remove, sub) end end end; if st.esc_bind and tostring(st.esc_bind) ~= "HL.Keybind(expired)" then pcall(st.esc_bind.set_enabled, st.esc_bind, false); if type(st.esc_bind.unbind) == "function" then pcall(st.esc_bind.unbind, st.esc_bind) end end; _G._viper1d_antigravity_dock = nil'
 
   function runAction(action) {
     if (action !== "toggle" && action !== "new" && action !== "close" && action !== "init-hypr") return
-    Util.execArgv([root.scriptPath, action])
+    Util.execArgv([root.scriptPath, action, root.instanceToken])
     if (action !== "init-hypr") root.refreshTicks = 8
   }
 
