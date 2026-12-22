@@ -1,0 +1,3 @@
+{
+  "install": "(dpkg -s jq shellcheck lua5.4 lua-check qt6-declarative-dev-tools libxml2-utils bats >/dev/null 2>&1 || (sudo apt-get update -qq && DEBIAN_FRONTEND=noninteractive sudo apt-get install -y --no-install-recommends jq shellcheck lua5.4 lua-check qt6-declarative-dev-tools libxml2-utils bats)) && (sed -i '/case \\$- in/,/esac/d' ~/.bashrc 2>/dev/null || true) && (grep -qxF 'export PATH=\"/usr/lib/qt6/bin:$PATH\"' ~/.bashrc 2>/dev/null || echo 'export PATH=\"/usr/lib/qt6/bin:$PATH\"' >> ~/.bashrc)"
+}
