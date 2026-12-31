@@ -41,13 +41,13 @@ if prev then
   end
   if prev.esc_bind and tostring(prev.esc_bind) ~= "HL.Keybind(expired)" then
     pcall(prev.esc_bind.set_enabled, prev.esc_bind, false)
-    if type(prev.esc_bind.unbind) == "function" then pcall(prev.esc_bind.unbind, prev.esc_bind) end
   end
   _G._viper1d_antigravity_dock = nil
 end
 
 if o and o.window then
   o.window("^TUI\\.antigravity-dock$", {
+    name = "viper1d-antigravity-dock-window",
     float = true,
     size = { "(monitor_w*0.30)", "(monitor_h*0.66)" },
     move = { "(monitor_w-window_w-12)", "(42)" },
@@ -55,11 +55,13 @@ if o and o.window then
 end
 
 hl.window_rule({
+  name = "viper1d-antigravity-dock-no-bar",
   match = { class = "^TUI\\.antigravity-dock$" },
   ["hyprbars:no_bar"] = true,
 })
 
 hl.layer_rule({
+  name = "viper1d-antigravity-dock-layer",
   match = { namespace = "^omarchy-antigravity-dock$" },
   no_anim = true,
   animation = "none",
@@ -103,8 +105,8 @@ sync_agy_escape(hl.get_active_window())
 ' >/dev/null 2>&1 || true
 }
 
-# Revoke runtime compositor callbacks and Escape binding when the plugin is
-# disabled, unloaded, or removed.
+# Revoke runtime compositor callbacks and disable the Escape binding when the
+# plugin is disabled, unloaded, or removed.
 teardown_hypr_rules() {
   local tok_lua=""
   if is_instance_token "$INSTANCE_TOKEN"; then
@@ -129,9 +131,6 @@ if st.subs then
 end
 if st.esc_bind and tostring(st.esc_bind) ~= "HL.Keybind(expired)" then
   pcall(st.esc_bind.set_enabled, st.esc_bind, false)
-  if type(st.esc_bind.unbind) == "function" then
-    pcall(st.esc_bind.unbind, st.esc_bind)
-  end
 end
 _G._viper1d_antigravity_dock = nil
 ' >/dev/null 2>&1 || true
@@ -226,7 +225,7 @@ position_window() {
   local addr="$1"
   is_hex_addr "$addr" || return 0
 
-  local mon_json win_json mon_name mon_x mon_y mon_w mon_h bar_top bar_bottom win_w win_h
+  local mon_json win_json mon_name mon_x mon_y mon_w mon_h bar_left bar_top bar_right bar_bottom win_w win_h
   local btn_x btn_y btn_size btn_cx btn_cy target_x target_y min_x max_x min_y max_y
 
   mon_json="$(hyprctl monitors -j | jq -c 'map(select(.focused)) | first // empty')"
@@ -235,22 +234,27 @@ position_window() {
   win_json="$(hyprctl clients -j | jq -c --arg addr "$addr" 'map(select(.address == $addr)) | first // empty')"
   [[ -n "$win_json" ]] || return 0
 
-  IFS='|' read -r mon_name mon_x mon_y mon_w mon_h bar_top bar_bottom < <(
+  IFS='|' read -r mon_name mon_x mon_y mon_w mon_h bar_left bar_top bar_right bar_bottom < <(
     jq -r '
-      ((.width / .scale) | floor) as $rw |
-      ((.height / .scale) | floor) as $rh |
+      (if (.scale // 1) > 0 then .scale else 1 end) as $scale |
+      ((.width / $scale) | floor) as $rw |
+      ((.height / $scale) | floor) as $rh |
       (if ((.transform // 0) % 2) == 1 then $rh else $rw end) as $lw |
       (if ((.transform // 0) % 2) == 1 then $rw else $rh end) as $lh |
-      "\(.name)|\(.x // 0 | floor)|\(.y // 0 | floor)|\($lw)|\($lh)|\(.reserved[1] // 0 | floor)|\(.reserved[3] // 0 | floor)"
+      "\(.name)|\(.x // 0 | floor)|\(.y // 0 | floor)|\($lw)|\($lh)|\(.reserved[0] // 0 | floor)|\(.reserved[1] // 0 | floor)|\(.reserved[2] // 0 | floor)|\(.reserved[3] // 0 | floor)"
     ' <<< "$mon_json"
   )
 
   IFS='|' read -r win_w win_h < <(jq -r '"\(.size[0] // 0 | floor)|\(.size[1] // 0 | floor)"' <<< "$win_json")
 
-  for val in "$mon_x" "$mon_y" "$mon_w" "$mon_h" "$bar_top" "$bar_bottom" "$win_w" "$win_h"; do
+  for val in "$mon_x" "$mon_y" "$mon_w" "$mon_h" "$bar_left" "$bar_top" "$bar_right" "$bar_bottom" "$win_w" "$win_h"; do
     is_int "$val" || return 0
   done
   (( win_w > 0 && win_h > 0 && mon_w > 0 && mon_h > 0 )) || return 0
+  (( bar_left < 0 )) && bar_left=0
+  (( bar_top < 0 )) && bar_top=0
+  (( bar_right < 0 )) && bar_right=0
+  (( bar_bottom < 0 )) && bar_bottom=0
 
   btn_x=""
   btn_y=""
@@ -272,7 +276,7 @@ position_window() {
 
   # Default top-right desktop button position when no valid saved position exists.
   if ! is_int "$btn_x" || ! is_int "$btn_y"; then
-    btn_x=$(( mon_w - 12 - btn_size ))
+    btn_x=$(( mon_w - bar_right - 12 - btn_size ))
     btn_y=$(( bar_top + 12 ))
   fi
 
@@ -281,7 +285,7 @@ position_window() {
 
   # Anchor the window edge to the button's screen quadrant so it expands
   # inward from the button (leftward from right half, upward from bottom half).
-  if (( btn_cx >= mon_w / 2 )); then
+  if (( btn_cx >= (mon_w + bar_left - bar_right) / 2 )); then
     target_x=$(( mon_x + btn_x + btn_size - win_w ))
   else
     target_x=$(( mon_x + btn_x ))
@@ -293,8 +297,8 @@ position_window() {
     target_y=$(( mon_y + btn_y ))
   fi
 
-  min_x=$(( mon_x + 8 ))
-  max_x=$(( mon_x + mon_w - win_w - 8 ))
+  min_x=$(( mon_x + bar_left + 8 ))
+  max_x=$(( mon_x + mon_w - bar_right - win_w - 8 ))
   min_y=$(( mon_y + bar_top + 8 ))
   max_y=$(( mon_y + mon_h - bar_bottom - win_h - 8 ))
 
@@ -308,7 +312,22 @@ position_window() {
   hyprctl dispatch "hl.dsp.window.move({ x = ${target_x}, y = ${target_y}, window = \"address:${addr}\" })" >/dev/null
 }
 
+notify_missing_agy() {
+  local title="Antigravity CLI not found"
+  local body="Install agy and make sure it is available on your PATH."
+  if command -v omarchy-notification-send >/dev/null 2>&1; then
+    omarchy-notification-send -u normal --app-name "Antigravity Dock" "$title" "$body" >/dev/null 2>&1 || true
+  elif command -v notify-send >/dev/null 2>&1; then
+    notify-send -a "Antigravity Dock" "$title" "$body" >/dev/null 2>&1 || true
+  fi
+  echo "Antigravity Dock: 'agy' not found on PATH." >&2
+}
+
 launch_new() {
+  if ! command -v agy >/dev/null 2>&1; then
+    notify_missing_agy
+    return 1
+  fi
   ensure_hypr_rules
   cd "$HOME"
   nohup omarchy-launch-tui --app-id="$APP_ID" --title="Antigravity" agy 9>&- >/dev/null 2>&1 &
@@ -351,6 +370,10 @@ case "$ACTION" in
     ;;
 
   new)
+    if ! command -v agy >/dev/null 2>&1; then
+      notify_missing_agy
+      exit 1
+    fi
     while IFS='|' read -r addr _ _; do
       is_hex_addr "$addr" && hyprctl dispatch "hl.dsp.window.close({ window = \"address:${addr}\" })" >/dev/null || true
     done < <(hyprctl clients -j | jq -r --arg cls "$APP_ID" '.[] | select(.class == $cls) | "\(.address)|\(.workspace.id // "")|\(.workspace.name // "")"')

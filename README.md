@@ -78,15 +78,33 @@ omarchy plugin update viper1d.antigravity-dock
 >
 > This verifies the managed ownership marker before removing anything and leaves unmarked user-owned files untouched.
 
+## Working Alongside Omarchy 4.7 Quake Console
+
+Omarchy 4.7 adds built-in AI agent selection to the drop-down Quake console (`special:console`), which slides down centered from the top edge and dims the workspace behind it. Antigravity Dock complements that workflow instead of replacing it:
+
+- Uses its own independent background workspace (`special:antigravity-dock`) with no backdrop dimming, so you can keep a plain terminal — or another coding agent — in the Quake console while keeping `agy` one click away.
+- Stays anchored to a draggable desktop button in any corner or monitor (respecting top, bottom, left, and right bars/docks) so you can keep working alongside visible workspace windows.
+
 ## Uninstall
 
 ```sh
 omarchy plugin remove viper1d.antigravity-dock
 ```
 
-Disabling or removing the plugin automatically tears down its runtime Hyprland event callbacks and scoped `Esc` binding.
+Disabling or removing the plugin automatically tears down its runtime Hyprland event callbacks and disables its scoped `Esc` binding without affecting user-defined `Escape` bindings.
 
 ## Changelog
+
+### v1.4.0 — Multi-Monitor, Four-Edge Bar & Omarchy 4.7 Compatibility
+
+- **Preserve User `Escape` Keybinds:** Replaced `unbind()` calls with `set_enabled(false)` in `bin/toggle-agy` and `Service.qml` teardown so disabling or reloading the plugin never strips user-defined `Escape` keybindings.
+- **Multi-Monitor Docked Button Coordinates:** Subtracted `monitor.x` / `monitor.y` from global Hyprland `at` coordinates in `Service.qml` so the docked button tracks the prompt window accurately on secondary monitors.
+- **All Four Reserved Edges:** Accounted for `reserved[0..3]` (left, top, right, bottom) across both `Service.qml` (button placement, dragging, and context menu) and `bin/toggle-agy` (button-anchored window placement and clamping) for left/right/bottom bars and Omarchy 4.7 bar orientation flips.
+- **Consistent Popup Theme Tokens:** Aligned `menuCard` fill and border in `Service.qml` with `Commons.Color.popups.background` and `Border.surfaceSpec("popups", "border", ...)` so custom `theme.toml` popup palettes render consistently with menu text.
+- **Named Dynamic Hyprland Rules:** Added explicit rule names to `o.window`, `hl.window_rule`, and `hl.layer_rule` in `bin/toggle-agy` so hot-reloads update rules in place instead of duplicating them.
+- **Preserve Saved Button Size:** Retained validated `size` entries in `Service.qml` `loadPositions()` so saving a position on one monitor no longer drops saved button sizes on other monitors.
+- **Missing `agy` Notification:** Added a desktop notification (`omarchy-notification-send` with `notify-send` fallback) when `agy` is not found on `PATH`.
+- **Docs:** Documented how Antigravity Dock complements Omarchy 4.7's Quake console agent support.
 
 ### v1.3.3 — Lifecycle-Scoped Registration & Teardown Tokens
 

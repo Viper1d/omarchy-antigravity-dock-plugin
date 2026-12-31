@@ -17,7 +17,7 @@ Item {
   readonly property string scriptPath: decodeURIComponent(Qt.resolvedUrl("bin/toggle-agy").toString().replace(/^file:\/\//, ""))
   readonly property string stateDir: Quickshell.env("XDG_STATE_HOME") || (Commons.Color.home + "/.local/state")
 
-  // Per-screen saved desktop button positions: { "<screenName>": { x, y } }
+  // Per-screen saved desktop button positions: { "<screenName>": { x, y, size } }
   property var savedPositions: ({})
 
   FileView {
@@ -42,7 +42,11 @@ Item {
         var k = String(keys[i])
         var v = parsed[k]
         if (v && typeof v === "object" && typeof v.x === "number" && typeof v.y === "number" && isFinite(v.x) && isFinite(v.y)) {
-          clean[k] = { x: Math.round(v.x), y: Math.round(v.y) }
+          var entry = { x: Math.round(v.x), y: Math.round(v.y) }
+          if (typeof v.size === "number" && isFinite(v.size) && v.size >= 16 && v.size <= 256) {
+            entry.size = Math.round(v.size)
+          }
+          clean[k] = entry
         }
       }
       root.savedPositions = clean
@@ -85,7 +89,7 @@ Item {
   }
 
   readonly property string instanceToken: String(Date.now()) + "-" + String(Math.floor(Math.random() * 1000000000))
-  readonly property string teardownLua: 'local tok = "' + instanceToken + '"; _G._viper1d_antigravity_dock_revoked = _G._viper1d_antigravity_dock_revoked or {}; _G._viper1d_antigravity_dock_revoked[tok] = true; local st = _G._viper1d_antigravity_dock; if not st or st.token ~= tok then return end; st.active = false; if st.subs then for _, sub in ipairs(st.subs) do if sub and type(sub.remove) == "function" then pcall(sub.remove, sub) end end end; if st.esc_bind and tostring(st.esc_bind) ~= "HL.Keybind(expired)" then pcall(st.esc_bind.set_enabled, st.esc_bind, false); if type(st.esc_bind.unbind) == "function" then pcall(st.esc_bind.unbind, st.esc_bind) end end; _G._viper1d_antigravity_dock = nil'
+  readonly property string teardownLua: 'local tok = "' + instanceToken + '"; _G._viper1d_antigravity_dock_revoked = _G._viper1d_antigravity_dock_revoked or {}; _G._viper1d_antigravity_dock_revoked[tok] = true; local st = _G._viper1d_antigravity_dock; if not st or st.token ~= tok then return end; st.active = false; if st.subs then for _, sub in ipairs(st.subs) do if sub and type(sub.remove) == "function" then pcall(sub.remove, sub) end end end; if st.esc_bind and tostring(st.esc_bind) ~= "HL.Keybind(expired)" then pcall(st.esc_bind.set_enabled, st.esc_bind, false) end; _G._viper1d_antigravity_dock = nil'
 
   function runAction(action) {
     if (action !== "toggle" && action !== "new" && action !== "close" && action !== "init-hypr") return
@@ -139,11 +143,14 @@ Item {
       readonly property string workspaceName: workspace ? String(workspace.name) : ""
       readonly property bool lightTheme: Commons.Color.background.hslLightness > 0.5
 
-      readonly property int barTop: {
-        var r = monitor && monitor.lastIpcObject && monitor.lastIpcObject.reserved
-          ? monitor.lastIpcObject.reserved : [0, 0, 0, 0]
-        return r[1] || 0
-      }
+      readonly property var reservedEdges: monitor && monitor.lastIpcObject && monitor.lastIpcObject.reserved
+        ? monitor.lastIpcObject.reserved : [0, 0, 0, 0]
+      readonly property int barLeft: Math.max(0, Math.round(reservedEdges[0] || 0))
+      readonly property int barTop: Math.max(0, Math.round(reservedEdges[1] || 0))
+      readonly property int barRight: Math.max(0, Math.round(reservedEdges[2] || 0))
+      readonly property int barBottom: Math.max(0, Math.round(reservedEdges[3] || 0))
+      readonly property int monX: monitor ? Math.round(monitor.x) : 0
+      readonly property int monY: monitor ? Math.round(monitor.y) : 0
 
       readonly property int fullscreenMode: {
         var mode = 0
@@ -180,8 +187,8 @@ Item {
       }
 
       readonly property var agyIpc: agyToplevel ? agyToplevel.lastIpcObject : null
-      readonly property int ipcX: agyIpc && agyIpc.at ? Math.round(agyIpc.at[0]) : 0
-      readonly property int ipcY: agyIpc && agyIpc.at ? Math.round(agyIpc.at[1]) : 0
+      readonly property int ipcX: agyIpc && agyIpc.at ? Math.round(agyIpc.at[0]) - monX : 0
+      readonly property int ipcY: agyIpc && agyIpc.at ? Math.round(agyIpc.at[1]) - monY : 0
       readonly property int ipcW: agyIpc && agyIpc.size ? Math.round(agyIpc.size[0]) : 0
       readonly property bool dockedInWindow: agyVisible && ipcW > 0
 
@@ -212,22 +219,27 @@ Item {
       readonly property var savedPos: root.savedPositions[screenName] || null
       readonly property bool hasCustomPos: savedPos !== null
 
+      readonly property real minBtnX: barLeft
+      readonly property real maxBtnX: Math.max(barLeft, win.width - barRight - btnSize)
+      readonly property real minBtnY: barTop
+      readonly property real maxBtnY: Math.max(barTop, win.height - barBottom - btnSize)
+
       readonly property real desktopX: hasCustomPos
-        ? Math.max(0, Math.min(win.width - btnSize, savedPos.x))
-        : Math.max(0, win.width - edgeGap - btnSize)
+        ? Math.max(minBtnX, Math.min(maxBtnX, savedPos.x))
+        : Math.max(minBtnX, Math.min(maxBtnX, win.width - barRight - edgeGap - btnSize))
       readonly property real desktopY: hasCustomPos
-        ? Math.max(barTop, Math.min(win.height - btnSize, savedPos.y))
-        : (barTop + edgeGap)
+        ? Math.max(minBtnY, Math.min(maxBtnY, savedPos.y))
+        : Math.max(minBtnY, Math.min(maxBtnY, barTop + edgeGap))
 
       readonly property real targetX: dragging
         ? dragX
         : (dockedInWindow
-            ? Math.max(0, Math.min(win.width - btnSize, ipcX + ipcW - btnSize - innerInset))
+            ? Math.max(minBtnX, Math.min(maxBtnX, ipcX + ipcW - btnSize - innerInset))
             : desktopX)
       readonly property real targetY: dragging
         ? dragY
         : (dockedInWindow
-            ? Math.max(barTop, Math.min(win.height - btnSize, ipcY + innerInset))
+            ? Math.max(minBtnY, Math.min(maxBtnY, ipcY + innerInset))
             : desktopY)
 
       visible: fullscreenMode < 2
@@ -379,8 +391,8 @@ Item {
               win.dragging = true
             }
             if (movedBeyondThreshold) {
-              win.dragX = Math.max(0, Math.min(win.width - win.btnSize, Math.round(win.startBtnX + dx)))
-              win.dragY = Math.max(win.barTop, Math.min(win.height - win.btnSize, Math.round(win.startBtnY + dy)))
+              win.dragX = Math.max(win.minBtnX, Math.min(win.maxBtnX, Math.round(win.startBtnX + dx)))
+              win.dragY = Math.max(win.minBtnY, Math.min(win.maxBtnY, Math.round(win.startBtnY + dy)))
             }
           }
 
@@ -409,17 +421,21 @@ Item {
 
       BorderSurface {
         id: menuCard
-        readonly property bool openAbove: (buttonCard.y + buttonCard.height + win.menuGap + implicitHeight) > (win.height - win.edgeGap)
-        x: Math.max(win.edgeGap, Math.min(win.width - implicitWidth - win.edgeGap, buttonCard.x + buttonCard.width - implicitWidth))
+        readonly property real minMenuX: win.barLeft + win.edgeGap
+        readonly property real maxMenuX: Math.max(minMenuX, win.width - win.barRight - implicitWidth - win.edgeGap)
+        readonly property real minMenuY: win.barTop + win.edgeGap
+        readonly property real maxMenuY: Math.max(minMenuY, win.height - win.barBottom - implicitHeight - win.edgeGap)
+        readonly property bool openAbove: (buttonCard.y + buttonCard.height + win.menuGap + implicitHeight) > (win.height - win.barBottom - win.edgeGap)
+        x: Math.max(minMenuX, Math.min(maxMenuX, buttonCard.x + buttonCard.width - implicitWidth))
         y: openAbove
-          ? Math.max(win.barTop + win.edgeGap, buttonCard.y - win.menuGap - implicitHeight)
-          : (buttonCard.y + buttonCard.height + win.menuGap)
+          ? Math.max(minMenuY, buttonCard.y - win.menuGap - implicitHeight)
+          : Math.min(maxMenuY, buttonCard.y + buttonCard.height + win.menuGap)
         visible: win.menuOpen
         implicitWidth: menuCol.implicitWidth + Style.spacing.sm * 2 + borderLeft + borderRight
         implicitHeight: menuCol.implicitHeight + Style.spacing.sm * 2 + borderTop + borderBottom
         radius: Style.cornerRadius
-        color: Util.alpha(Commons.Color.background, 0.94)
-        borderSpec: Border.flat(Util.alpha(Commons.Color.foreground, 0.25), Style.normalBorderWidth)
+        color: Commons.Color.popups.background
+        borderSpec: Border.surfaceSpec("popups", "border", Commons.Color.popups.border, Style.normalBorderWidth)
 
         HoverHandler {
           id: menuHover
