@@ -141,7 +141,7 @@ Item {
       readonly property var workspace: monitor ? monitor.activeWorkspace : null
       readonly property int workspaceId: workspace ? workspace.id : -1
       readonly property string workspaceName: workspace ? String(workspace.name) : ""
-      readonly property bool lightTheme: Commons.Color.background.hslLightness > 0.5
+      readonly property bool lightTheme: Util.luminance(Commons.Color.background) > 0.5
 
       readonly property var reservedEdges: monitor && monitor.lastIpcObject && monitor.lastIpcObject.reserved
         ? monitor.lastIpcObject.reserved : [0, 0, 0, 0]
@@ -259,15 +259,9 @@ Item {
       }
 
       mask: Region {
-        item: win.menuOpen ? panelBounds : buttonCard
-      }
+        item: buttonCard
 
-      Item {
-        id: panelBounds
-        x: Math.min(buttonCard.x, menuCard.x)
-        y: Math.min(buttonCard.y, menuCard.y)
-        width: Math.max(buttonCard.x + buttonCard.width, menuCard.x + menuCard.implicitWidth) - x
-        height: Math.max(buttonCard.y + buttonCard.height, menuCard.y + menuCard.implicitHeight) - y
+        Region { item: win.menuOpen ? menuCard : null }
       }
 
       onVisibleChanged: if (!visible) { menuOpen = false; dragging = false }
@@ -465,7 +459,7 @@ Item {
               width: Math.max(Style.space(132), rowLabel.implicitWidth + Style.spacing.xl * 2)
               height: visible ? Style.spacing.popupRowHeight : 0
               radius: Math.max(0, Style.cornerRadius - Style.spacing.xs)
-              color: rowMouse.containsMouse ? Style.hoverFill : "transparent"
+              color: rowMouse.containsMouse ? Style.hoverFillFor(Commons.Color.popups.text, Commons.Color.accent, Commons.Color.urgent) : "transparent"
 
               PlainText {
                 id: rowLabel

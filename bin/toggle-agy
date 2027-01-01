@@ -312,6 +312,16 @@ position_window() {
   hyprctl dispatch "hl.dsp.window.move({ x = ${target_x}, y = ${target_y}, window = \"address:${addr}\" })" >/dev/null
 }
 
+has_agy() {
+  local agy_path
+  agy_path="$(command -v agy 2>/dev/null || true)"
+  [[ -n "$agy_path" ]] || return 1
+  if [[ "$agy_path" == */mise/shims/* ]] && command -v mise >/dev/null 2>&1; then
+    mise which agy >/dev/null 2>&1 || return 1
+  fi
+  return 0
+}
+
 notify_missing_agy() {
   local title="Antigravity CLI not found"
   local body="Install agy and make sure it is available on your PATH."
@@ -324,7 +334,7 @@ notify_missing_agy() {
 }
 
 launch_new() {
-  if ! command -v agy >/dev/null 2>&1; then
+  if ! has_agy; then
     notify_missing_agy
     return 1
   fi
@@ -370,7 +380,7 @@ case "$ACTION" in
     ;;
 
   new)
-    if ! command -v agy >/dev/null 2>&1; then
+    if ! has_agy; then
       notify_missing_agy
       exit 1
     fi

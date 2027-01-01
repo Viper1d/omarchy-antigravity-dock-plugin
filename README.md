@@ -80,7 +80,7 @@ omarchy plugin update viper1d.antigravity-dock
 
 ## Working Alongside Omarchy 4.7 Quake Console
 
-Omarchy 4.7 adds built-in AI agent selection to the drop-down Quake console (`special:console`), which slides down centered from the top edge and dims the workspace behind it. Antigravity Dock complements that workflow instead of replacing it:
+Omarchy 4.7 adds built-in AI agent selection to the drop-down Quake console (`special:console`), which slides down centered from the top edge and dims the workspace behind it, as well as a built-in Antigravity service (`Install > AI > Service`). Antigravity Dock complements that workflow instead of replacing it:
 
 - Uses its own independent background workspace (`special:antigravity-dock`) with no backdrop dimming, so you can keep a plain terminal — or another coding agent — in the Quake console while keeping `agy` one click away.
 - Stays anchored to a draggable desktop button in any corner or monitor (respecting top, bottom, left, and right bars/docks) so you can keep working alongside visible workspace windows.
@@ -94,6 +94,14 @@ omarchy plugin remove viper1d.antigravity-dock
 Disabling or removing the plugin automatically tears down its runtime Hyprland event callbacks and disables its scoped `Esc` binding without affecting user-defined `Escape` bindings.
 
 ## Changelog
+
+### v1.4.1 — Input Mask, Theme Tokens & Shim Check Polish
+
+- **Tight Click Mask Regions:** Replaced the bounding-box `panelBounds` click mask in `Service.qml` with nested `Region` items for `buttonCard` and `menuCard`, so clicks in empty space around the open context menu pass straight through to underlying windows.
+- **Popup-Scoped Hover & WCAG Luminance:** Updated context menu row hover fill in `Service.qml` to `Style.hoverFillFor(Commons.Color.popups.text, Commons.Color.accent, Commons.Color.urgent)` and theme polarity detection to `Util.luminance(Commons.Color.background) > 0.5`.
+- **Broken `mise` Shim Detection:** Added a `has_agy()` check in `bin/toggle-agy` (matching Omarchy `#26184`) that verifies `mise which agy` when `agy` resolves inside `*/mise/shims/*`, preventing dead shims from closing an active window or failing silently before launch.
+- **Translation Cleanup:** Removed unused `tooltip.open` and `tooltip.hide` keys from `i18n/en.json` and `i18n/sv.json`.
+- **Docs:** Noted Omarchy 4.7's built-in Antigravity service (`Install > AI > Service`) alongside the Quake console compatibility section.
 
 ### v1.4.0 — Multi-Monitor, Four-Edge Bar & Omarchy 4.7 Compatibility
 

@@ -1,6 +1,4 @@
 {
-  "tooltip.open": "Öppna Antigravity CLI",
-  "tooltip.hide": "Dölj Antigravity CLI",
   "menu.open": "Öppna prompt",
   "menu.hide": "Dölj prompt",
   "menu.new": "Ny session",
